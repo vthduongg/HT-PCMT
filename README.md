@@ -11,6 +11,10 @@ Web bấm giờ cho **Hội thi tìm hiểu pháp luật về phòng, chống ma
 3. Mở **link kết nối Google Drive** (được gửi riêng, không đăng trên GitHub) **một lần** trên màn hình này. Góc trang hiện “Drive: đã đồng bộ ✓” là xong.
 4. Android: Cài đặt → Màn hình → Thời gian chờ: **Không bao giờ**; kiểm tra ngày giờ đúng múi GMT+7; chỉnh âm lượng.
 
+## Màn hình dọc (standee) và vị trí nút
+
+Web tự nhận màn hình dọc (1080×1920) hay ngang. Màn hình dọc dùng phong cách pano: trời xanh, trống đồng, hoa sen. Cụm nút điều khiển nằm ở góc dưới, mặc định sát **mép phải** (màn hình đặt bên phải hội trường → người bấm giờ đứng phía tường, không che khán giả). Đổi sang mép trái: ⚙ Cài đặt thời gian → Vị trí cụm nút điều khiển.
+
 ## Thao tác khi thi
 
 | Việc | Cách làm |

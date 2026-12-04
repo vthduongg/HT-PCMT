@@ -1,8 +1,8 @@
 /* Service worker: lưu sẵn toàn bộ web để chạy khi mất mạng. Đổi CACHE khi cập nhật. */
-var CACHE = 'htpcmt-v1';
+var CACHE = 'htpcmt-v2';
 var FILES = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'manifest.webmanifest', 'fonts/fonts.css',
-  'assets/logo.png', 'assets/bg-home.jpg', 'assets/bg-timer.jpg', 'assets/slogan.png', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/logo.png', 'assets/bg-home.jpg', 'assets/bg-timer.jpg', 'assets/slogan.png', 'assets/lotus.jpg', 'assets/icon-192.png', 'assets/icon-512.png',
   "fonts/Roboto-400-latin-ext.woff2",
   "fonts/Roboto-400-latin.woff2",
   "fonts/Roboto-400-vietnamese.woff2",

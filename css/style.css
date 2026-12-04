@@ -160,3 +160,93 @@ table.list .acts .pbtn { margin-left: .3rem; }
 
 .toast { position: absolute; left: 50%; top: 1.6rem; transform: translateX(-50%); background: rgba(0, 30, 80, .92); color: #fff; padding: .9rem 1.8rem; border-radius: 2rem; font-size: 1.25rem; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 60; max-width: 80%; text-align: center; }
 .toast.show { opacity: 1; }
+
+/* =====================================================================
+   MÀN HÌNH DỌC (standee 1080×1920) – phong cách pano Bộ GD&ĐT: trời xanh, trống đồng, hoa sen
+   ===================================================================== */
+.contest-portrait, .lotus { display: none; }
+.portrait .contest-banner { display: none; }
+.portrait .contest-portrait { display: block; }
+.portrait .lotus { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 20.5rem; pointer-events: none;
+  background: url(../assets/lotus.jpg) center bottom / 100% auto no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 38%); mask-image: linear-gradient(to bottom, transparent 0, #000 38%); }
+.portrait #home, .portrait #timer {
+  background: radial-gradient(ellipse 120% 55% at 50% 72%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 35%, rgba(255,255,255,0) 70%),
+              linear-gradient(180deg, #0a76d1 0%, #1c9ae6 22%, #5cc3f3 48%, #bfe8fb 70%, #e9f8ff 100%);
+  background-color: #5cc3f3; }
+
+/* --- Trang chủ dọc --- */
+.portrait .home-content { padding-top: 7rem; }
+.portrait .home-logo { width: 15rem; height: 15rem; background: #fff; border-radius: 50%; box-shadow: 0 0 0 .5rem rgba(255,255,255,.35), 0 .8rem 2rem rgba(0,40,110,.35); }
+.portrait .home-school { color: #fff; font-size: 3.7rem; margin-top: 2rem; text-shadow: 0 .2rem .5rem rgba(0,40,110,.55); }
+.portrait .home-school-line { background: #fff; width: 44rem; opacity: .85; }
+.portrait .home-school-en { color: #fff; font-size: 1.9rem; text-shadow: 0 .15rem .4rem rgba(0,40,110,.5); }
+.contest-portrait { position: relative; margin-top: 3.5rem; text-align: center; font-weight: 900; line-height: 1.12; }
+.drum-big { position: absolute; width: 64rem; height: 64rem; left: 50%; top: 50%; margin: -32rem 0 0 -32rem; opacity: .13; pointer-events: none; }
+.cp-1, .cp-2, .cp-4 { color: #10259a; text-shadow: 0 0 .25rem #fff, 0 0 .25rem #fff, 0 0 .5rem #fff; position: relative; }
+.cp-3, .cp-5 { color: #e8001c; position: relative;
+  text-shadow: .12em 0 0 #fff, -.06em 0 0 #fff, 0 .06em 0 #fff, 0 -.06em 0 #fff, .04em .04em 0 #fff, -.04em -.04em 0 #fff, .04em -.04em 0 #fff, -.04em .04em 0 #fff, 0 .2rem 1rem rgba(0,40,110,.4); }
+.cp-1 { font-size: 5.6rem; }
+.cp-2 { font-size: 5.4rem; margin-top: .4rem; }
+.cp-3 { font-size: 7.2rem; margin-top: .8rem; text-shadow: .05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff, .035em .035em 0 #fff, -.035em -.035em 0 #fff, .035em -.035em 0 #fff, -.035em .035em 0 #fff, 0 .25rem 1.2rem rgba(0,40,110,.45); }
+.cp-4 { font-size: 2.35rem; font-weight: 700; margin-top: 1.6rem; line-height: 1.35; }
+.cp-5 { font-size: 4.6rem; margin-top: 1.4rem; text-shadow: .05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff, .035em .035em 0 #fff, -.035em -.035em 0 #fff, .035em -.035em 0 #fff, -.035em .035em 0 #fff, 0 .25rem 1rem rgba(0,40,110,.4); }
+.portrait .btn-start-home { margin-top: 4.5rem; font-size: 3.4rem; padding: 1.6rem 5rem; position: relative; z-index: 2; }
+.portrait .home-slogan { position: absolute; bottom: 21.5rem; left: 50%; width: 34rem; margin-left: -17rem; z-index: 2; }
+
+/* --- Trang bấm giờ dọc --- */
+.portrait #timer { flex-direction: column; }
+.portrait .side { width: 100%; flex: 0 0 auto; background: transparent; padding: 3rem 3rem 1rem; text-align: left;
+  display: grid; grid-template-columns: 12rem 1fr auto; grid-template-areas: "logo school clock" "logo contest date" "logo contest sync"; column-gap: 2rem; align-items: center; }
+.portrait .side-logo { grid-area: logo; width: 12rem; height: 12rem; padding: .35rem; box-shadow: 0 .5rem 1.4rem rgba(0,40,110,.35); }
+.portrait .side-school { grid-area: school; margin: 0; font-size: 2.7rem; text-shadow: 0 .15rem .4rem rgba(0,40,110,.5); }
+.portrait .side-school br { display: none; }
+.portrait .side-sep { display: none; }
+.portrait .side-contest { grid-area: contest; font-size: 1.45rem; color: #fff; align-self: start; text-shadow: 0 .1rem .3rem rgba(0,40,110,.5); }
+.portrait .side-clock { grid-area: clock; margin: 0; font-size: 3.2rem; text-align: right; text-shadow: 0 .15rem .4rem rgba(0,40,110,.5); }
+.portrait .side-date { grid-area: date; text-align: right; color: #fff; margin: 0; }
+.portrait .side-sync { grid-area: sync; margin: .4rem 0 0; justify-self: end; background: rgba(0,40,110,.25); }
+.portrait .main { padding: 1rem 2.5rem 3rem; }
+.portrait .info { margin-top: 2.5rem; }
+.portrait .round-chip { font-size: 2.4rem; padding: .7rem 2.6rem; box-shadow: 0 .4rem 1rem rgba(202,0,36,.3); }
+.portrait .team-name { font-size: 5.6rem; margin-top: 2rem; color: #10259a; text-shadow: 0 0 .3rem #fff, 0 0 .6rem #fff; }
+.portrait .team-unit { font-size: 2.6rem; color: #233a8a; margin-top: .8rem; }
+.portrait .clock-wrap { margin-top: 3.5rem; }
+.portrait .big { font-size: 22rem; color: #10259a; text-shadow: 0 .3rem 0 #fff, 0 .6rem 2rem rgba(0,40,110,.25); }
+.portrait .big.over, .portrait .big.long { font-size: 16.5rem; }
+.portrait .big.warn { color: var(--warn); }
+.portrait .big.over { color: #e8001c; }
+.portrait .bar { width: 60rem; height: 1.4rem; background: rgba(16,37,154,.15); margin-top: 1.5rem; }
+.portrait .status-line { font-size: 2.4rem; color: #233a8a; margin-top: 1.6rem; }
+.portrait .status-line b { color: #10259a; }
+/* Cụm điều khiển: góc dưới, sát mép ngoài (mặc định bên phải) */
+.portrait .toolbar { order: 10; margin-top: auto; justify-content: flex-end; flex-wrap: wrap; position: relative; z-index: 3; }
+.portrait .tb-spacer { display: none; }
+.portrait .tb { font-size: 1.4rem; padding: .8rem 1.4rem; }
+.portrait .adjust { order: 11; justify-content: flex-end; flex-wrap: wrap; width: 100%; margin-top: 1rem; position: relative; z-index: 3; }
+.portrait .adjust span { width: 100%; text-align: right; color: #233a8a; }
+.portrait .adj { font-size: 1.35rem; }
+.portrait .controls { order: 12; margin-top: 1.2rem; width: 100%; justify-content: flex-end; flex-wrap: wrap; position: relative; z-index: 3; }
+.portrait .btn { font-size: 2.1rem; min-width: 0; padding: 1.3rem 2.2rem; box-shadow: 0 .4rem 1rem rgba(0,40,110,.2); }
+.portrait .btn-go { min-width: 20rem; }
+.portrait .hint { order: 13; width: 100%; text-align: right; position: relative; z-index: 3; color: #233a8a; }
+/* Đổi cụm điều khiển sang trái (Cài đặt → Vị trí nút điều khiển) */
+.ctl-left .portrait .toolbar, .portrait.ctl-left .toolbar, .portrait.ctl-left .adjust, .portrait.ctl-left .controls { justify-content: flex-start; }
+.portrait.ctl-left .adjust span, .portrait.ctl-left .hint { text-align: left; }
+.portrait .panel { width: 100%; }
+.portrait .modal { width: 60rem; }
+.portrait .toast { top: auto; bottom: 24rem; }
+/* tinh chỉnh dọc */
+.portrait .info { margin-top: 4rem; }
+.portrait .clock-wrap { margin-top: 5rem; }
+.portrait .big { font-size: 23.5rem; }
+.portrait .big.over, .portrait .big.long { font-size: 17.5rem; }
+.portrait .hint { display: none; }
+.portrait .controls { display: grid; grid-template-columns: 22rem 22rem; gap: 1rem; justify-content: end; }
+.portrait.ctl-left .controls { justify-content: start; }
+.portrait .controls .btn { width: 100%; min-width: 0; font-size: 2rem; padding: 1.3rem 1rem; }
+.portrait .btn-ghost { background: rgba(255,255,255,.95); }
+.portrait .status-line b.over { color: #e8001c; }
+.portrait .status-line b.warn { color: var(--warn); }
+.portrait .info { margin-top: auto; }
+.portrait .clock-wrap { margin-bottom: 2rem; }
