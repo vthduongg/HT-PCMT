@@ -1,0 +1,195 @@
+/**
+ * Apps Script gắn với Google Sheet "Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026".
+ * Nhận kết quả từ web bấm giờ và ghi vào các tab: Tổng hợp, Chi tiết, Đội thi, Cấu hình thời gian, Nhật ký.
+ *
+ * Cài đặt: dán mã này vào Tiện ích mở rộng → Apps Script, thay MA_BAO_MAT, chạy hàm caiDat một lần,
+ * rồi Triển khai → Ứng dụng web (Thực thi: Tôi · Quyền truy cập: Bất kỳ ai).
+ */
+var MA_BAO_MAT = 'DOI_THANH_MA_RIENG'; // bản trên GitHub để trống mã thật — mã thật chỉ nằm trong Apps Script
+var TZ = 'Asia/Ho_Chi_Minh';
+var TEN_HOI_THI = 'HỘI THI TÌM HIỂU PHÁP LUẬT VỀ PHÒNG, CHỐNG MA TÚY DÀNH CHO HSSV KHU VỰC MIỀN BẮC NĂM 2026';
+var SH = { sum: 'Tổng hợp', det: 'Chi tiết', team: 'Đội thi', cfg: 'Cấu hình thời gian', log: 'Nhật ký' };
+var DET_HEAD = ['Thời điểm ghi (máy chủ)', 'Ngày thi', 'Phần thi', 'STT', 'Tên đội', 'Đơn vị', 'Kiểu đếm', 'Thời gian quy định',
+  'Bắt đầu', 'Kết thúc', 'Thời gian thực hiện', 'Vượt giờ', 'Kết luận', 'Số lần tạm dừng', 'Tổng tạm dừng', 'Ghi chú',
+  'Thiết bị', 'Trạng thái', 'Thực hiện (giây)', 'Vượt giờ (giây)', 'Mã bản ghi'];
+var COL_STATUS = 18, COL_ID = 21;
+var NAVY = '#003284', RED = '#CA0024';
+
+function ss_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SSID'));
+  return ss;
+}
+function sheet_(name) { var ss = ss_(); return ss.getSheetByName(name) || ss.insertSheet(name); }
+
+/** Chạy một lần: tạo các tab và tiêu đề */
+function caiDat() {
+  var ss = ss_();
+  PropertiesService.getScriptProperties().setProperty('SSID', ss.getId());
+  ss.setSpreadsheetTimeZone(TZ);
+  [SH.sum, SH.det, SH.team, SH.cfg, SH.log].forEach(function (n) { if (!ss.getSheetByName(n)) ss.insertSheet(n); });
+  ss.getSheets().forEach(function (s) {
+    var n = s.getName();
+    if ([SH.sum, SH.det, SH.team, SH.cfg, SH.log].indexOf(n) < 0 && s.getLastRow() === 0) ss.deleteSheet(s);
+  });
+  header_(sheet_(SH.det), DET_HEAD);
+  header_(sheet_(SH.team), ['STT', 'Tên đội', 'Đơn vị']);
+  header_(sheet_(SH.cfg), ['Phần thi', 'Thời gian quy định', 'Kiểu đếm', 'Cảnh báo khi còn', 'Cách tính']);
+  header_(sheet_(SH.log), ['Thời điểm ghi', 'Thiết bị', 'Mã bản ghi', 'Đội', 'Phần thi', 'Diễn biến']);
+  ss.setActiveSheet(sheet_(SH.sum)); ss.moveActiveSheet(1);
+  rebuildSummary_({});
+  return 'Đã cài đặt xong: ' + ss.getName();
+}
+
+function header_(sh, cols) {
+  if (sh.getLastRow() === 0) sh.appendRow(cols);
+  sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff').setWrap(true);
+  sh.setFrozenRows(1);
+}
+
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function doGet() { return out_({ ok: true, msg: 'Máy chủ bấm giờ HPU2 đang hoạt động' }); }
+
+function doPost(e) {
+  var data;
+  try { data = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Dữ liệu không hợp lệ' }); }
+  if (!data || data.key !== MA_BAO_MAT) return out_({ ok: false, error: 'Sai mã bảo mật' });
+  if (data.action === 'ping') return out_({ ok: true, sheet: ss_().getName() });
+  if (data.action !== 'sync') return out_({ ok: false, error: 'Lệnh không hợp lệ' });
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return out_({ ok: false, error: 'Máy chủ bận, thử lại sau' });
+  try {
+    var saved = saveResults_(data.results || [], data.device || '');
+    if (data.config) saveConfig_(data.config);
+    rebuildSummary_(data.config || {});
+    return out_({ ok: true, saved: saved });
+  } catch (err) {
+    return out_({ ok: false, error: String(err && err.message || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pad_(n) { return (n < 10 ? '0' : '') + n; }
+function fmt_(ms, tenths) {
+  ms = Math.max(0, Number(ms) || 0);
+  var t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  var o = (h > 0 ? h + ':' + pad_(m) : pad_(m)) + ':' + pad_(s);
+  if (tenths) o += '.' + Math.floor((ms % 1000) / 100);
+  return o;
+}
+function time_(ms) { return ms ? Utilities.formatDate(new Date(Number(ms)), TZ, 'HH:mm:ss') : ''; }
+
+function saveResults_(results, device) {
+  if (!results.length) return [];
+  var det = sheet_(SH.det), log = sheet_(SH.log);
+  if (det.getLastRow() === 0) header_(det, DET_HEAD);
+  var n = det.getLastRow() - 1, ids = {};
+  if (n > 0) det.getRange(2, COL_ID, n, 1).getValues().forEach(function (r, i) { ids[r[0]] = i + 2; });
+  var now = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm:ss');
+  var rows = [], logs = [], saved = [];
+  results.forEach(function (r) {
+    if (!r || !r.id) return;
+    if (r.deleted) {
+      if (ids[r.id]) det.getRange(ids[r.id], COL_STATUS).setValue('Đã hủy');
+      saved.push(r.id); return;
+    }
+    if (!ids[r.id]) {
+      rows.push([now, r.date || '', r.roundName || '', r.stt || '', r.teamName || '', r.teamUnit || '',
+        r.type === 'up' ? 'Đếm xuôi' : 'Đếm ngược', r.limitMs ? fmt_(r.limitMs) : 'Không giới hạn',
+        time_(r.startAt), time_(r.endAt), fmt_(r.elapsedMs, true), r.overMs ? '+' + fmt_(r.overMs, true) : '',
+        r.overMs ? 'Vượt giờ' : 'Đúng giờ', r.pauses || 0, fmt_(r.pauseMs, true), r.note || '', r.device || device,
+        'Hợp lệ', Math.round((r.elapsedMs || 0) / 100) / 10, Math.round((r.overMs || 0) / 100) / 10, r.id]);
+      logs.push([now, r.device || device, r.id, r.teamName || '', r.roundName || '',
+        (r.events || []).map(function (ev) { return time_(ev.at) + ' ' + ev.ev + ' (' + fmt_(ev.el, true) + ')'; }).join(' → ')]);
+      ids[r.id] = -1;
+    }
+    saved.push(r.id);
+  });
+  if (rows.length) {
+    var start = det.getLastRow() + 1;
+    det.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
+    rows.forEach(function (row, i) { if (row[11]) det.getRange(start + i, 11, 1, 3).setFontColor(RED).setFontWeight('bold'); });
+    log.getRange(log.getLastRow() + 1, 1, logs.length, logs[0].length).setValues(logs);
+  }
+  return saved;
+}
+
+function saveConfig_(cfg) {
+  var team = sheet_(SH.team);
+  team.clear(); header_(team, ['STT', 'Tên đội', 'Đơn vị']);
+  var t = (cfg.teams || []).map(function (x) { return [x.stt, x.name, x.unit]; });
+  if (t.length) team.getRange(2, 1, t.length, 3).setValues(t);
+  var c = sheet_(SH.cfg);
+  c.clear(); header_(c, ['Phần thi', 'Thời gian quy định', 'Kiểu đếm', 'Cảnh báo khi còn', 'Cách tính']);
+  var r = (cfg.rounds || []).map(function (x) {
+    return [x.name, x.limit ? fmt_(x.limit * 1000) : 'Không giới hạn', x.type === 'up' ? 'Đếm xuôi' : 'Đếm ngược',
+      x.warn ? fmt_(x.warn * 1000) : '', cfg.mode === 'whole' ? 'Một mốc cho toàn bộ bài thi' : 'Theo từng phần thi'];
+  });
+  if (r.length) c.getRange(2, 1, r.length, 5).setValues(r);
+  team.autoResizeColumns(1, 3); c.autoResizeColumns(1, 5);
+}
+
+/** Dựng lại tab Tổng hợp: mỗi đội 1 dòng, mỗi phần thi 1 cột (lấy lần bấm giờ gần nhất) */
+function rebuildSummary_(cfg) {
+  var det = sheet_(SH.det), sum = sheet_(SH.sum);
+  var roundNames = [], teamKeys = [], teamInfo = {};
+  var cfgSheet = sheet_(SH.cfg), teamSheet = sheet_(SH.team);
+  if (cfgSheet.getLastRow() > 1) cfgSheet.getRange(2, 1, cfgSheet.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0] && roundNames.indexOf(r[0]) < 0) roundNames.push(String(r[0])); });
+  if (teamSheet.getLastRow() > 1) teamSheet.getRange(2, 1, teamSheet.getLastRow() - 1, 3).getValues().forEach(function (r) {
+    var k = r[1] + '|' + r[2]; if (!r[1] || teamInfo[k]) return; teamKeys.push(k); teamInfo[k] = { stt: r[0], name: r[1], unit: r[2] };
+  });
+  var latest = {};
+  if (det.getLastRow() > 1) {
+    det.getRange(2, 1, det.getLastRow() - 1, DET_HEAD.length).getValues().forEach(function (r, i) {
+      if (r[COL_STATUS - 1] === 'Đã hủy') return;
+      var round = String(r[2]), k = r[4] + '|' + r[5];
+      if (roundNames.indexOf(round) < 0) roundNames.push(round);
+      if (!teamInfo[k]) { teamKeys.push(k); teamInfo[k] = { stt: r[3], name: r[4], unit: r[5] }; }
+      latest[k + '||' + round] = { el: Number(r[18]) || 0, over: Number(r[19]) || 0, order: i };
+    });
+  }
+  var head = ['STT', 'Đội thi', 'Đơn vị'].concat(roundNames).concat(['Tổng thời gian', 'Tổng vượt giờ', 'Số phần vượt giờ']);
+  var rows = [], overCells = [];
+  teamKeys.forEach(function (k, ri) {
+    var info = teamInfo[k], row = [info.stt, info.name, info.unit], tot = 0, over = 0, nOver = 0;
+    roundNames.forEach(function (rn, ci) {
+      var x = latest[k + '||' + rn];
+      if (!x) { row.push(''); return; }
+      tot += x.el; over += x.over;
+      if (x.over > 0) { nOver++; overCells.push([ri, 3 + ci]); }
+      row.push(fmt_(x.el * 1000, true) + (x.over > 0 ? ' (+' + fmt_(x.over * 1000, true) + ')' : ''));
+    });
+    row.push(tot ? fmt_(tot * 1000, true) : '', over ? fmt_(over * 1000, true) : '', nOver || '');
+    rows.push(row);
+  });
+
+  sum.clear();
+  sum.getRange(1, 1).setValue('TỔNG HỢP KẾT QUẢ BẤM GIỜ – ' + TEN_HOI_THI).setFontWeight('bold').setFontSize(13).setFontColor(RED);
+  sum.getRange(2, 1).setValue('Trường Đại học Sư phạm Hà Nội 2 · Cập nhật lúc ' + Utilities.formatDate(new Date(), TZ, 'HH:mm:ss dd/MM/yyyy') +
+    ' · Mỗi ô là lần bấm giờ gần nhất của đội ở phần thi đó (xem đủ các lần ở tab Chi tiết).').setFontColor('#555555');
+  sum.getRange(4, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground(NAVY).setFontColor('#ffffff').setWrap(true).setVerticalAlignment('middle');
+  if (rows.length) {
+    sum.getRange(5, 1, rows.length, head.length).setValues(rows).setVerticalAlignment('middle');
+    sum.getRange(5, head.length - 2, rows.length, 1).setFontWeight('bold');
+    overCells.forEach(function (c) { sum.getRange(5 + c[0], 1 + c[1]).setFontColor(RED).setFontWeight('bold').setBackground('#fde5e9'); });
+    sum.getRange(4, 1, rows.length + 1, head.length).setBorder(true, true, true, true, true, true, '#c9d6e3', SpreadsheetApp.BorderStyle.SOLID);
+  } else {
+    sum.getRange(5, 1).setValue('Chưa có kết quả.').setFontColor('#888888');
+  }
+  sum.setFrozenRows(4);
+  sum.setColumnWidth(1, 50); sum.setColumnWidth(2, 220); sum.setColumnWidth(3, 260);
+  for (var c = 4; c <= head.length; c++) sum.setColumnWidth(c, 150);
+}
+
+/** Xóa toàn bộ kết quả (dùng để làm sạch dữ liệu chạy thử trước khi thi). Không xóa danh sách đội, cấu hình. */
+function xoaToanBoKetQua() {
+  [SH.det, SH.log].forEach(function (n) {
+    var sh = sheet_(n);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clear();
+  });
+  rebuildSummary_({});
+  return 'Đã xóa toàn bộ kết quả';
+}

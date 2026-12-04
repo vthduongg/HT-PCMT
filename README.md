@@ -1,0 +1,44 @@
+# Bấm giờ Hội thi PCMT 2026 – HPU2
+
+Web bấm giờ cho **Hội thi tìm hiểu pháp luật về phòng, chống ma túy dành cho HSSV các cơ sở GDĐH, GDNN khu vực miền Bắc năm 2026** – Trường Đại học Sư phạm Hà Nội 2.
+
+**Link chạy online:** https://vthduongg.github.io/HT-PCMT/
+
+## Dùng trên màn hình thi (AIoT3568‑V, Android 11)
+
+1. Kết nối mạng (nên cắm cáp LAN), mở Chrome, vào link trên.
+2. Menu ⋮ → **Thêm vào màn hình chính** (hoặc **Cài đặt ứng dụng**). Từ đó mở bằng biểu tượng “Bấm giờ HPU2”: toàn màn hình, chạy được cả khi mất mạng.
+3. Mở **link kết nối Google Drive** (được gửi riêng, không đăng trên GitHub) **một lần** trên màn hình này. Góc trang hiện “Drive: đã đồng bộ ✓” là xong.
+4. Android: Cài đặt → Màn hình → Thời gian chờ: **Không bao giờ**; kiểm tra ngày giờ đúng múi GMT+7; chỉnh âm lượng.
+
+## Thao tác khi thi
+
+| Việc | Cách làm |
+|---|---|
+| Nhập đội | ☰ **Đội thi** → ＋ Thêm đội / **Dán danh sách từ Excel** (mỗi dòng: Tên đội ⇥ Đơn vị). Sửa, xóa, đổi thứ tự ↑↓ ngay trong menu |
+| Cài thời gian | ⚙ **Cài đặt thời gian** → chọn “Theo từng phần thi” hoặc “Một mốc cho toàn bộ bài thi”; thêm/sửa/xóa phần thi, kiểu đếm, mốc cảnh báo |
+| Chọn phần thi | Bấm nút đỏ tên phần thi phía trên tên đội |
+| Cộng/trừ giờ cho lượt này | Hàng “Thời gian lượt này”: ±10 giây, ±1 phút, Nhập số… |
+| Bắt đầu / Tạm dừng | Nút ▶ hoặc phím **Space** (bút trình chiếu: PageDown) |
+| Kết thúc & lưu | Nút ■ hoặc phím **Enter** – đồng hồ dừng đúng lúc bấm; bấm nhầm thì chọn “tiếp tục tính giờ” |
+| Đội tiếp theo | Nút “Đội tiếp theo” hoặc phím **N** |
+| Xem lại / xuất file | ≡ **Lịch sử** → Đồng bộ lên Drive, Xuất Excel (chi tiết / tổng hợp) |
+
+Khi đồng hồ chạy, các nút tự ẩn; chạm hoặc di chuột là hiện lại. Lỡ tải lại trang, đồng hồ vẫn chạy tiếp đúng giờ.
+
+## Dữ liệu trên Google Drive
+
+File **“Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026”** trong thư mục Drive của hội thi, gồm các tab: **Tổng hợp** (mỗi đội một dòng, mỗi phần thi một cột, tổng thời gian và tổng vượt giờ), **Chi tiết** (mỗi lượt một dòng), **Đội thi**, **Cấu hình thời gian**, **Nhật ký** (diễn biến bắt đầu/tạm dừng/kết thúc).
+
+Mất mạng: kết quả vẫn lưu trên máy, có mạng lại web tự gửi bù (không trùng). Cuối mỗi buổi nên xuất thêm file Excel dự phòng.
+
+Làm sạch dữ liệu chạy thử: mở Apps Script của file Sheet, chọn hàm `xoaToanBoKetQua` → Chạy.
+
+## Cấu trúc
+
+```
+index.html, css/, js/app.js   giao diện và lõi bấm giờ (không cần cài đặt, không thư viện ngoài)
+sw.js, manifest.webmanifest   chạy offline, cài như ứng dụng
+assets/, fonts/               logo, nền theo bộ nhận diện HPU2; font Roboto
+apps-script/Code.gs           mã Apps Script gắn với Google Sheet (mã bảo mật thật không đưa lên đây)
+```

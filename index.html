@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#003284">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bấm giờ Hội thi PCMT 2026 – HPU2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="screen-home">
+<div id="stage">
+
+  <!-- ============ TRANG CHỦ ============ -->
+  <section id="home" class="screen">
+    <div class="home-topbar">
+      <button class="chip" data-action="fullscreen" title="Toàn màn hình (F)">⛶ Toàn màn hình</button>
+      <span class="chip sync-chip" data-sync-label>Drive: chưa kết nối</span>
+    </div>
+    <div class="home-content">
+      <img class="home-logo" src="assets/logo.png" alt="Logo Trường Đại học Sư phạm Hà Nội 2">
+      <div class="home-school">TRƯỜNG ĐẠI HỌC SƯ PHẠM HÀ NỘI 2</div>
+      <div class="home-school-line"></div>
+      <div class="home-school-en">Hanoi Pedagogical University 2</div>
+      <div class="contest-banner">
+        <svg class="drum" viewBox="0 0 200 200" aria-hidden="true"><use href="#drum"/></svg>
+        <svg class="drum drum-right" viewBox="0 0 200 200" aria-hidden="true"><use href="#drum"/></svg>
+        <div class="contest-text">
+          <div>HỘI THI TÌM HIỂU PHÁP LUẬT VỀ PHÒNG, CHỐNG MA TÚY DÀNH CHO HỌC SINH, SINH VIÊN</div>
+          <div>CỦA CÁC CƠ SỞ GIÁO DỤC ĐẠI HỌC, CƠ SỞ GIÁO DỤC NGHỀ NGHIỆP</div>
+          <div>KHU VỰC MIỀN BẮC NĂM 2026</div>
+        </div>
+      </div>
+      <button class="btn-start-home" data-action="go-timer">⏱&nbsp; BẮT ĐẦU BẤM GIỜ</button>
+      <img class="home-slogan" src="assets/slogan.png" alt="Together we create the future">
+    </div>
+  </section>
+
+  <!-- ============ TRANG BẤM GIỜ ============ -->
+  <section id="timer" class="screen">
+    <aside class="side">
+      <div class="side-logo"><img src="assets/logo.png" alt="Logo HPU2"></div>
+      <div class="side-school">TRƯỜNG ĐẠI HỌC<br>SƯ PHẠM HÀ NỘI 2</div>
+      <div class="side-sep"></div>
+      <div class="side-contest">Hội thi tìm hiểu pháp luật về phòng, chống ma túy dành cho HSSV khu vực miền Bắc năm 2026</div>
+      <div class="side-sep"></div>
+      <div class="side-clock" id="clock">--:--:--</div>
+      <div class="side-date" id="date"></div>
+      <div class="side-sync" data-sync-label>Drive: chưa kết nối</div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar ctl">
+        <button class="tb" data-action="open-teams">☰ Đội thi</button>
+        <button class="tb" data-action="open-settings">⚙ Cài đặt thời gian</button>
+        <button class="tb" data-action="open-history">≡ Lịch sử</button>
+        <span class="tb-spacer"></span>
+        <button class="tb" data-action="fullscreen">⛶</button>
+        <button class="tb" data-action="go-home">⌂ Trang chủ</button>
+      </div>
+
+      <div class="info">
+        <div class="round-row">
+          <button class="round-chip" data-action="pick-round" id="roundName">PHẦN THI</button>
+        </div>
+        <button class="team-name" data-action="open-teams" id="teamName">Chưa chọn đội thi</button>
+        <div class="team-unit" id="teamUnit"></div>
+      </div>
+
+      <div class="clock-wrap">
+        <div class="big" id="big">00:00</div>
+        <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+        <div class="status-line"><span id="limitText">Quy định: --:--</span> · <b id="statusText">SẴN SÀNG</b></div>
+      </div>
+
+      <div class="adjust ctl" id="adjustRow">
+        <span>Thời gian lượt này:</span>
+        <button class="adj" data-adj="-60">−1 phút</button>
+        <button class="adj" data-adj="-10">−10 giây</button>
+        <button class="adj" data-adj="10">+10 giây</button>
+        <button class="adj" data-adj="60">+1 phút</button>
+        <button class="adj" data-action="set-limit">Nhập số…</button>
+        <button class="adj" data-action="reset-limit">Về mặc định</button>
+      </div>
+
+      <div class="controls ctl">
+        <button class="btn btn-go" id="btnStart" data-action="toggle">▶ Bắt đầu</button>
+        <button class="btn btn-stop" id="btnFinish" data-action="finish">■ Kết thúc &amp; lưu</button>
+        <button class="btn btn-ghost" id="btnReset" data-action="reset">↺ Đặt lại</button>
+        <button class="btn btn-ghost" id="btnNext" data-action="next-team">Đội tiếp theo ▸</button>
+      </div>
+      <div class="hint ctl">Phím tắt: Space bắt đầu/tạm dừng · Enter kết thúc &amp; lưu · N đội tiếp theo · F toàn màn hình</div>
+    </main>
+    <div class="flash" id="flash"></div>
+  </section>
+
+  <!-- ============ PANEL (menu đội, cài đặt, lịch sử) ============ -->
+  <div class="overlay" id="overlay">
+    <div class="panel" id="panel">
+      <div class="panel-head">
+        <h2 id="panelTitle"></h2>
+        <button class="x" data-action="close-panel" title="Đóng (Esc)">✕</button>
+      </div>
+      <div class="panel-body" id="panelBody"></div>
+    </div>
+  </div>
+
+  <!-- ============ HỘP THOẠI ============ -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- Họa tiết trống đồng (vẽ lại dạng vector) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <g id="drum" fill="none" stroke="#fff">
+      <circle cx="100" cy="100" r="96" stroke-width="2"/>
+      <circle cx="100" cy="100" r="88" stroke-width="1"/>
+      <circle cx="100" cy="100" r="74" stroke-width="5" stroke-dasharray="2 5"/>
+      <circle cx="100" cy="100" r="62" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="52" stroke-width="4" stroke-dasharray="6 4"/>
+      <circle cx="100" cy="100" r="40" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="30" stroke-width="3" stroke-dasharray="1 3"/>
+      <path fill="#fff" stroke="none" d="M100 76 L104 92 L117 83 L108 96 L124 100 L108 104 L117 117 L104 108 L100 124 L96 108 L83 117 L92 104 L76 100 L92 96 L83 83 L96 92 Z"/>
+    </g>
+  </defs>
+</svg>
+
+<script src="js/app.js"></script>
+</body>
+</html>
