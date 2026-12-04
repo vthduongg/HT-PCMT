@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -27,7 +27,7 @@
     sound: true,
     beep10: true,
     device: 'Màn hình hội trường',
-    ctlSide: 'right'
+    ctlSide: 'center'
   };
 
   var S = {
@@ -39,6 +39,7 @@
     configDirty: load('configDirty', true),
     run: load('run', null)
   };
+  if (!S.settings.layoutV) { S.settings.ctlSide = 'center'; S.settings.layoutV = 2; save('settings', S.settings); }
   if (!S.settings.whole) S.settings.whole = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.whole));
   if (!S.settings.rounds || !S.settings.rounds.length) S.settings.rounds = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.rounds));
 
@@ -84,14 +85,19 @@
   }
 
   // ---------------------------------------------------------------- co giãn 16:9
-  // Màn hình dọc (standee 1080×1920) hoặc ngang (1920×1080): tự nhận theo kích thước cửa sổ
+  // Màn hình dọc (standee 1080×1920) hoặc ngang (1920×1080): giao diện là một khung cố định đúng tỉ lệ,
+  // phóng to vừa màn hình và đặt chính giữa, nên không bị kéo giãn/lệch trên màn hình khác tỉ lệ.
   function fit() {
     var w = window.innerWidth, h = window.innerHeight, portrait = h > w;
+    var W = portrait ? 1080 : 1920, H = portrait ? 1920 : 1080;
+    var s = Math.min(w / W, h / H);
     document.body.classList.toggle('portrait', portrait);
-    var s = portrait ? Math.min(w / 1080, h / 1920) : Math.min(w / 1920, h / 1080);
     document.documentElement.style.fontSize = (16 * s) + 'px';
+    var st = document.getElementById('stage');
+    st.style.width = (W * s) + 'px'; st.style.height = (H * s) + 'px';
+    st.style.left = ((w - W * s) / 2) + 'px'; st.style.top = (portrait ? (h - H * s) : (h - H * s) / 2) + 'px'; // dọc: canh đáy, phần thừa ở trên liền màu trời
   }
-  function applySide() { document.body.classList.toggle('ctl-left', S.settings.ctlSide === 'left'); }
+  function applySide() { var sd = S.settings.ctlSide; document.body.classList.toggle('ctl-left', sd === 'left'); document.body.classList.toggle('ctl-right', sd === 'right'); }
   window.addEventListener('resize', fit); fit(); applySide();
 
   // ---------------------------------------------------------------- phần thi & đội
@@ -352,7 +358,8 @@
   function renderAll() {
     var R = S.run, round = currentRound(), team = currentTeam();
     $('roundName').textContent = round.name;
-    $('teamName').textContent = team ? team.name : 'Chưa chọn đội thi – bấm để chọn';
+    $('teamName').textContent = team ? team.name : 'Chưa chọn đội thi';
+    var tl = team ? team.name.length : 0; $('teamName').className = 'team-name' + (tl > 34 ? ' xlong' : tl > 22 ? ' long' : '');
     $('teamUnit').textContent = team ? (team.unit || '') : '';
     $('limitText').textContent = R.limitMs > 0 ? ('Quy định: ' + fmt(R.limitMs) + (R.limitMs !== round.limit * 1000 && R.status === 'ready' ? ' (đã chỉnh)' : '')) : 'Đếm xuôi – không giới hạn';
     var bs = $('btnStart');
@@ -527,10 +534,12 @@
         '<tr><td><b>' + esc(w.name) + '</b></td><td class="num">' + (w.limit ? fmtSec(w.limit) : 'không giới hạn') + '</td><td>' + (w.type === 'down' ? 'Đếm ngược' : 'Đếm xuôi') + '</td><td class="num">' + (w.warn ? fmtSec(w.warn) : '–') + '</td>' +
         '<td class="acts"><button class="pbtn small light" data-p="round-edit" data-id="whole">Sửa</button></td></tr></table>';
     }
+    var sd = st.ctlSide || 'center';
     h += '<div class="section-title">Vị trí cụm nút điều khiển (màn hình dọc)</div><div class="pb-row">' +
-      '<div class="seg"><button data-p="side-left" class="' + (st.ctlSide === 'left' ? 'on' : '') + '">Mép trái</button>' +
-      '<button data-p="side-right" class="' + (st.ctlSide !== 'left' ? 'on' : '') + '">Mép phải</button></div>' +
-      '<span class="pb-note">Đặt màn hình bên phải hội trường → chọn <b>Mép phải</b> (phía tường), người bấm giờ đứng bên phải màn hình, không che khán giả.</span></div>';
+      '<div class="seg"><button data-p="side-left" class="' + (sd === 'left' ? 'on' : '') + '">Mép trái</button>' +
+      '<button data-p="side-center" class="' + (sd === 'center' ? 'on' : '') + '">Giữa</button>' +
+      '<button data-p="side-right" class="' + (sd === 'right' ? 'on' : '') + '">Mép phải</button></div>' +
+      '<span class="pb-note">Các nút tự ẩn khi đồng hồ chạy. Nếu người bấm giờ đứng sát một bên màn hình, chọn mép đó để không che khán giả.</span></div>';
     h += '<div class="section-title">Âm thanh</div><div class="pb-row">' +
       '<label style="font-size:1.2rem"><input type="checkbox" data-p="opt-sound"' + (st.sound ? ' checked' : '') + '> Bật âm báo (cảnh báo, hết giờ)</label>' +
       '<label style="font-size:1.2rem;margin-left:2rem"><input type="checkbox" data-p="opt-beep10"' + (st.beep10 ? ' checked' : '') + '> Bíp từng giây trong 10 giây cuối</label>' +
@@ -652,7 +661,7 @@
         var j2 = p === 'round-up' ? i - 1 : i + 1;
         if (i < 0 || j2 < 0 || j2 >= rs.length) break;
         tmp = rs[i]; rs[i] = rs[j2]; rs[j2] = tmp; saveSettings(); renderPanel(); break;
-      case 'side-left': case 'side-right': S.settings.ctlSide = p === 'side-left' ? 'left' : 'right'; saveSettings(); applySide(); renderPanel(); break;
+      case 'side-left': case 'side-right': case 'side-center': S.settings.ctlSide = p.slice(5); saveSettings(); applySide(); renderPanel(); break;
       case 'opt-sound': S.settings.sound = b.checked; saveSettings(); break;
       case 'opt-beep10': S.settings.beep10 = b.checked; saveSettings(); break;
       case 'test-sound': unlockAudio(); var was = S.settings.sound; S.settings.sound = true; beepShort(); setTimeout(gong, 400); S.settings.sound = was; break;

@@ -13,7 +13,7 @@ Web bấm giờ cho **Hội thi tìm hiểu pháp luật về phòng, chống ma
 
 ## Màn hình dọc (standee) và vị trí nút
 
-Web tự nhận màn hình dọc (1080×1920) hay ngang. Màn hình dọc dùng phong cách pano: trời xanh, trống đồng, hoa sen. Cụm nút điều khiển nằm ở góc dưới, mặc định sát **mép phải** (màn hình đặt bên phải hội trường → người bấm giờ đứng phía tường, không che khán giả). Đổi sang mép trái: ⚙ Cài đặt thời gian → Vị trí cụm nút điều khiển.
+Web tự nhận màn hình dọc (1080×1920) hay ngang. Màn hình dọc dùng phong cách pano: trời xanh, trống đồng, hoa sen. Giao diện là khung cố định đúng tỉ lệ 9:16, tự phóng vừa màn hình nên không bị kéo giãn. Cụm nút điều khiển nằm ở cuối màn hình, mặc định căn giữa; có thể đặt sát mép trái/phải trong ⚙ Cài đặt thời gian → Vị trí cụm nút điều khiển. Khi đồng hồ chạy các nút tự ẩn.
 
 ## Thao tác khi thi
 

@@ -250,3 +250,50 @@ table.list .acts .pbtn { margin-left: .3rem; }
 .portrait .status-line b.warn { color: var(--warn); }
 .portrait .info { margin-top: auto; }
 .portrait .clock-wrap { margin-bottom: 2rem; }
+
+/* ===== v1.2: khung cố định đúng tỉ lệ, bố cục đối xứng ===== */
+body { background: #0a76d1; }
+body:not(.portrait) { background: #fff; }
+body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #0a76d1 50%, #3b7a2a 50%, #3b7a2a 100%); }
+#stage { overflow: hidden; }
+/* đầu trang dọc: tên trường một dòng */
+.portrait .side { grid-template-columns: 11rem 1fr auto; column-gap: 1.8rem; padding: 3rem 2.8rem 1rem; }
+.portrait .side-logo { width: 11rem; height: 11rem; }
+.portrait .side-school { font-size: 2.45rem; white-space: nowrap; }
+.portrait .side-contest { font-size: 1.4rem; }
+.portrait .side-clock { font-size: 3rem; }
+/* tên đội dài tự thu nhỏ */
+.team-name.long { font-size: 3.2rem; }
+.team-name.xlong { font-size: 2.6rem; }
+.portrait .team-name.long { font-size: 4.4rem; }
+.portrait .team-name.xlong { font-size: 3.6rem; }
+/* cụm điều khiển: mặc định căn giữa, đối xứng */
+.portrait .toolbar, .portrait .adjust { justify-content: center; }
+.portrait .adjust span, .portrait .hint { text-align: center; }
+.portrait .controls { grid-template-columns: 1fr 1fr; width: 100%; justify-content: stretch; gap: 1.2rem; }
+.portrait .controls .btn { font-size: 2.2rem; padding: 1.4rem 1rem; }
+/* tùy chọn sát mép */
+.portrait.ctl-right .toolbar, .portrait.ctl-right .adjust { justify-content: flex-end; }
+.portrait.ctl-right .adjust span { text-align: right; }
+.portrait.ctl-right .controls { grid-template-columns: 22rem 22rem; justify-content: end; }
+.portrait.ctl-left .toolbar, .portrait.ctl-left .adjust { justify-content: flex-start; }
+.portrait.ctl-left .adjust span { text-align: left; }
+.portrait.ctl-left .controls { grid-template-columns: 22rem 22rem; justify-content: start; }
+/* khoảng cách dọc đều */
+.portrait .main { padding: 1rem 3rem 2.6rem; }
+.portrait .info { margin-top: auto; }
+.portrait .clock-wrap { margin-top: 3.5rem; margin-bottom: 0; }
+.portrait .toolbar { margin-top: auto; }
+.drum-timer { display: none; }
+.portrait .clock-wrap { position: relative; }
+.portrait .drum-timer { display: block; position: absolute; width: 70rem; height: 70rem; left: 50%; top: 50%; margin: -38rem 0 0 -35rem; opacity: .12; pointer-events: none; }
+.portrait .big, .portrait .bar, .portrait .status-line { position: relative; }
+body.portrait { background: #0a76d1; }
+.portrait .side { padding-right: 3.2rem; }
+.portrait .side-school { font-size: 2.2rem; }
+.portrait .side-clock { font-size: 2.8rem; }
+.portrait .side-date { font-size: 1.25rem; }
+.portrait .side-sync { font-size: 1rem; }
+.portrait .round-chip { font-size: 2.6rem; }
+.portrait .team-name { font-size: 6rem; }
+.portrait .team-unit { font-size: 2.8rem; }
