@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.5.1';
+  var VERSION = '1.6.0';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -107,18 +107,14 @@
     st.style.left = ((w - W * s) / 2) + 'px'; st.style.top = ((h - H * s) / 2) + 'px';
     setTimeout(centerDigits, 0);
   }
-  // Đặt con số đồng hồ đúng tâm màn hình (màn hình dọc), bất kể tên trường dài hay ngắn
+  // Màn hình dọc: cụm "phần thi – tên trường – đồng hồ" đặt ngay dưới đầu trang (ở ~24% chiều cao, theo yêu cầu BTC)
+  var BLOCK_TOP_REM = 29;
   function centerDigits() {
     var cb = document.querySelector('.center-block'), big = document.getElementById('big');
     if (!cb || !big) return;
-    if (!document.body.classList.contains('portrait') || !document.body.classList.contains('screen-timer')) { cb.style.top = ''; var cw0 = document.querySelector('.clock-wrap'); if (cw0) cw0.style.marginTop = ''; return; }
+    if (!document.body.classList.contains('portrait') || !document.body.classList.contains('screen-timer')) { cb.style.top = ''; return; }
     var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    var cw = document.querySelector('.clock-wrap');   // chữ số nhỏ hơn (dạng giờ / vượt giờ) thì đẩy tên trường lên thêm, luôn nằm trên viền vòng tròn
-    if (cw) cw.style.marginTop = Math.round(14 * rem + Math.max(0, 23.5 * rem - big.offsetHeight) / 2) + 'px';
-    var stageH = document.getElementById('stage').clientHeight;
-    var rb = big.getBoundingClientRect(), rc = cb.getBoundingClientRect();
-    var bigMid = rb.top + rb.height / 2 - rc.top;        // tâm con số tính từ đỉnh center-block
-    cb.style.top = Math.round(stageH / 2 - bigMid) + 'px';
+    cb.style.top = Math.round(BLOCK_TOP_REM * rem) + 'px';
     var drum = document.querySelector('.drum-timer');   // tâm vòng trống đồng trùng tâm con số
     if (drum) drum.style.top = Math.round(big.offsetTop + big.offsetHeight / 2) + 'px';
   }

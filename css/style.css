@@ -317,3 +317,7 @@ body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #1c9ae6 22%, #5c
 .portrait .clock-wrap { margin-top: 14rem; }
 /* vòng trống đồng nhỏ lại, tâm trùng tâm con số (con số cao 23.5rem → tâm cách đỉnh 11.75rem) */
 .portrait .drum-timer { width: 50rem; height: 50rem; left: 50%; top: 11.75rem; margin: -25rem 0 0 -25rem; opacity: .14; }
+
+/* ===== v1.6: cụm đồng hồ đẩy lên ngay dưới đầu trang ===== */
+.portrait .clock-wrap { margin-top: 2.5rem; }
+.portrait .drum-timer { width: 62rem; height: 62rem; margin: -31rem 0 0 -31rem; opacity: .14; }
