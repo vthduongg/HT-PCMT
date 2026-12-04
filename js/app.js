@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -897,6 +897,21 @@
   setTimeout(function () { syncNow(); }, 2000);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        reg.update(); setInterval(function () { reg.update(); }, 5 * 60 * 1000); // kiểm tra bản mới mỗi 5 phút
+      }).catch(function () {});
+    });
+    // Có bản mới: tự tải lại trang (chỉ khi đồng hồ không chạy, để không làm phiền lượt thi)
+    var hadController = !!navigator.serviceWorker.controller, pendingReload = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) { hadController = true; return; }
+      pendingReload = true; tryReload();
+    });
+    function tryReload() {
+      if (!pendingReload) return;
+      if (S.run.status === 'ready' && !$('modalBg').classList.contains('show') && !$('overlay').classList.contains('show')) location.reload();
+      else setTimeout(tryReload, 3000);
+    }
   }
 })();

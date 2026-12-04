@@ -1,5 +1,5 @@
 /* Service worker: lưu sẵn toàn bộ web để chạy khi mất mạng. Đổi CACHE khi cập nhật. */
-var CACHE = 'htpcmt-v3';
+var CACHE = 'htpcmt-v4';
 var FILES = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'manifest.webmanifest', 'fonts/fonts.css',
   'assets/logo.png', 'assets/bg-home.jpg', 'assets/bg-timer.jpg', 'assets/slogan.png', 'assets/lotus.jpg', 'assets/icon-192.png', 'assets/icon-512.png',
@@ -19,8 +19,9 @@ var FILES = [
   "fonts/RobotoCondensed-700-latin.woff2",
   "fonts/RobotoCondensed-700-vietnamese.woff2",
 ];
+// cache: 'reload' = bỏ qua bộ nhớ đệm HTTP để chắc chắn lấy bản mới
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
@@ -33,7 +34,7 @@ self.addEventListener('fetch', function (e) {
   // Mở ngay bản đã lưu (nhanh, không phụ thuộc mạng), đồng thời tải bản mới về cho lần mở sau
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) { if (res && res.ok) c.put(req, res.clone()); return res; })
+      var net = fetch(req, { cache: 'no-cache' }).then(function (res) { if (res && res.ok) c.put(req, res.clone()); return res; })
         .catch(function () { return hit || c.match('index.html'); });
       return hit || net;
     });
