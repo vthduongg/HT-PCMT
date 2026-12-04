@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.2.1';
+  var VERSION = '1.3.0';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -30,15 +30,22 @@
     ctlSide: 'center'
   };
 
+  // Kết nối Google Drive mặc định (Apps Script gắn với file "Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026")
+  var DEFAULT_CONN = {
+    url: 'https://script.google.com/macros/s/AKfycbweEUIwIru7HTMJ50snaoqGFb8lpiAKu0iqF1CZ3l3re6uqrO6qRPinLhkGnni-7gMj/exec',
+    key: 'hpu2-bcSTPDBZBSJHmhHJ97knhndX'
+  };
+
   var S = {
     teams: load('teams', []),
     settings: load('settings', null) || JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
     results: load('results', []),
     sel: load('sel', { roundId: 'r1', teamId: null }),
-    conn: load('conn', { url: '', key: '' }),
+    conn: load('conn', null),
     configDirty: load('configDirty', true),
     run: load('run', null)
   };
+  if (!S.conn || !S.conn.url) { S.conn = { url: DEFAULT_CONN.url, key: DEFAULT_CONN.key }; }
   if (!S.settings.layoutV) { S.settings.ctlSide = 'center'; S.settings.layoutV = 2; save('settings', S.settings); }
   if (!S.settings.whole) S.settings.whole = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.whole));
   if (!S.settings.rounds || !S.settings.rounds.length) S.settings.rounds = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.rounds));

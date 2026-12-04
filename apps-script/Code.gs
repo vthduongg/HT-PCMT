@@ -5,7 +5,7 @@
  * Cài đặt: dán mã này vào Tiện ích mở rộng → Apps Script, thay MA_BAO_MAT, chạy hàm caiDat một lần,
  * rồi Triển khai → Ứng dụng web (Thực thi: Tôi · Quyền truy cập: Bất kỳ ai).
  */
-var MA_BAO_MAT = 'DOI_THANH_MA_RIENG'; // bản trên GitHub để trống mã thật — mã thật chỉ nằm trong Apps Script
+var MA_BAO_MAT = 'hpu2-bcSTPDBZBSJHmhHJ97knhndX'; // phải trùng với DEFAULT_CONN.key trong js/app.js
 var TZ = 'Asia/Ho_Chi_Minh';
 var TEN_HOI_THI = 'HỘI THI TÌM HIỂU PHÁP LUẬT VỀ PHÒNG, CHỐNG MA TÚY DÀNH CHO HSSV KHU VỰC MIỀN BẮC NĂM 2026';
 var SH = { sum: 'Tổng hợp', det: 'Chi tiết', team: 'Đội thi', cfg: 'Cấu hình thời gian', log: 'Nhật ký' };

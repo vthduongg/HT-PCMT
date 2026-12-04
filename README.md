@@ -8,7 +8,7 @@ Web bấm giờ cho **Hội thi tìm hiểu pháp luật về phòng, chống ma
 
 1. Kết nối mạng (nên cắm cáp LAN), mở Chrome, vào link trên.
 2. Menu ⋮ → **Thêm vào màn hình chính** (hoặc **Cài đặt ứng dụng**). Từ đó mở bằng biểu tượng “Bấm giờ HPU2”: toàn màn hình, chạy được cả khi mất mạng.
-3. Mở **link kết nối Google Drive** (được gửi riêng, không đăng trên GitHub) **một lần** trên màn hình này. Góc trang hiện “Drive: đã đồng bộ ✓” là xong.
+3. Kết nối Google Drive đã **cài sẵn** trong web: mở lên là góc trang hiện “Drive: đã đồng bộ ✓”, không cần nhập gì.
 4. Android: Cài đặt → Màn hình → Thời gian chờ: **Không bao giờ**; kiểm tra ngày giờ đúng múi GMT+7; chỉnh âm lượng.
 
 ## Màn hình dọc (standee) và vị trí nút
@@ -44,5 +44,5 @@ Làm sạch dữ liệu chạy thử: mở Apps Script của file Sheet, chọn 
 index.html, css/, js/app.js   giao diện và lõi bấm giờ (không cần cài đặt, không thư viện ngoài)
 sw.js, manifest.webmanifest   chạy offline, cài như ứng dụng
 assets/, fonts/               logo, nền theo bộ nhận diện HPU2; font Roboto
-apps-script/Code.gs           mã Apps Script gắn với Google Sheet (mã bảo mật thật không đưa lên đây)
+apps-script/Code.gs           mã Apps Script gắn với Google Sheet (mã bảo mật trùng với DEFAULT_CONN trong js/app.js)
 ```
