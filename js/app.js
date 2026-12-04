@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.5.0';
+  var VERSION = '1.5.1';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -111,11 +111,16 @@
   function centerDigits() {
     var cb = document.querySelector('.center-block'), big = document.getElementById('big');
     if (!cb || !big) return;
-    if (!document.body.classList.contains('portrait') || !document.body.classList.contains('screen-timer')) { cb.style.top = ''; return; }
+    if (!document.body.classList.contains('portrait') || !document.body.classList.contains('screen-timer')) { cb.style.top = ''; var cw0 = document.querySelector('.clock-wrap'); if (cw0) cw0.style.marginTop = ''; return; }
+    var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var cw = document.querySelector('.clock-wrap');   // chữ số nhỏ hơn (dạng giờ / vượt giờ) thì đẩy tên trường lên thêm, luôn nằm trên viền vòng tròn
+    if (cw) cw.style.marginTop = Math.round(14 * rem + Math.max(0, 23.5 * rem - big.offsetHeight) / 2) + 'px';
     var stageH = document.getElementById('stage').clientHeight;
     var rb = big.getBoundingClientRect(), rc = cb.getBoundingClientRect();
     var bigMid = rb.top + rb.height / 2 - rc.top;        // tâm con số tính từ đỉnh center-block
     cb.style.top = Math.round(stageH / 2 - bigMid) + 'px';
+    var drum = document.querySelector('.drum-timer');   // tâm vòng trống đồng trùng tâm con số
+    if (drum) drum.style.top = Math.round(big.offsetTop + big.offsetHeight / 2) + 'px';
   }
   function applySide() { var sd = S.settings.ctlSide; document.body.classList.toggle('ctl-left', sd === 'left'); document.body.classList.toggle('ctl-right', sd === 'right'); }
   window.addEventListener('resize', fit); fit(); applySide();

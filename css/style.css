@@ -312,3 +312,8 @@ body.portrait { background: #0a76d1; }
 body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #0a76d1 50%, #2f6a24 50%, #2f6a24 100%); }
 .portrait .center-block { top: 0; transform: none; }
 body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #1c9ae6 22%, #5cc3f3 48%, #bfe8fb 70%, #e9f8ff 100%); }
+
+/* ===== v1.5.1: tên phần thi + tên trường nằm phía trên viền vòng trống đồng ===== */
+.portrait .clock-wrap { margin-top: 14rem; }
+/* vòng trống đồng nhỏ lại, tâm trùng tâm con số (con số cao 23.5rem → tâm cách đỉnh 11.75rem) */
+.portrait .drum-timer { width: 50rem; height: 50rem; left: 50%; top: 11.75rem; margin: -25rem 0 0 -25rem; opacity: .14; }
