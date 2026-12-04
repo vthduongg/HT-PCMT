@@ -59,6 +59,22 @@ function header_(sh, cols) {
   sh.setFrozenRows(1);
 }
 
+/** Mốc lần xóa kết quả gần nhất (xoaToanBoKetQua): máy bấm giờ nhận mốc này và tự bỏ kết quả chạy thử cũ. */
+function resetAt_() { return Number(PropertiesService.getScriptProperties().getProperty('RESET_AT') || 0); }
+/** Đổi tên trường trong tab Chi tiết và Nhật ký, để Tổng hợp không tách thành 2 dòng khi sửa tên (VD sửa chính tả). */
+function renameTeams_(list) {
+  if (!list || !list.length) return;
+  [[sheet_(SH.det), 5], [sheet_(SH.log), 4]].forEach(function (x) {
+    var sh = x[0], col = x[1], n = sh.getLastRow() - 1;
+    if (n < 1) return;
+    var rg = sh.getRange(2, col, n, 1), v = rg.getValues(), changed = false;
+    v.forEach(function (row) {
+      list.forEach(function (rn) { if (rn && rn.from && rn.to && String(row[0]).trim() === String(rn.from).trim()) { row[0] = String(rn.to); changed = true; } });
+    });
+    if (changed) rg.setValues(v);
+  });
+}
+
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function doGet() { return out_({ ok: true, msg: 'Máy chủ bấm giờ HPU2 đang hoạt động' }); }
@@ -68,10 +84,10 @@ function doPost(e) {
   try { data = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Dữ liệu không hợp lệ' }); }
   if (!data || data.key !== MA_BAO_MAT) return out_({ ok: false, error: 'Sai mã bảo mật' });
   if (data.action === 'ping') return out_({ ok: true, sheet: ss_().getName() });
-  if (data.action === 'getTeams') return out_({ ok: true, teams: readTeams_() });
+  if (data.action === 'getTeams') return out_({ ok: true, teams: readTeams_(), resetAt: resetAt_() });
   if (data.action === 'setTeams') {
     var lk = LockService.getScriptLock(); lk.tryLock(20000);
-    try { writeTeams_(data.teams || []); rebuildSummary_({}); return out_({ ok: true, teams: readTeams_() }); }
+    try { writeTeams_(data.teams || []); rebuildSummary_({}); return out_({ ok: true, teams: readTeams_(), resetAt: resetAt_() }); }
     finally { lk.releaseLock(); }
   }
   if (data.action !== 'sync') return out_({ ok: false, error: 'Lệnh không hợp lệ' });
@@ -79,10 +95,17 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return out_({ ok: false, error: 'Máy chủ bận, thử lại sau' });
   try {
-    var saved = saveResults_(data.results || [], data.device || '');
+    if (data.renames) renameTeams_(data.renames);
+    // Máy chưa biết lần làm sạch mới nhất: bỏ qua kết quả chạy thử lưu trước mốc xóa (vẫn báo "đã nhận" để máy thôi gửi lại)
+    var ra = resetAt_(), seen = Number(data.resetSeen || 0), skipped = [];
+    var incoming = (data.results || []).filter(function (r) {
+      if (ra && seen < ra && r && r.id && !r.deleted && Number(r.savedAt || 0) < ra) { skipped.push(r.id); return false; }
+      return true;
+    });
+    var saved = saveResults_(incoming, data.device || '').concat(skipped);
     if (data.config) saveConfig_(data.config);
     rebuildSummary_(data.config || {});
-    return out_({ ok: true, saved: saved });
+    return out_({ ok: true, saved: saved, resetAt: resetAt_(), renamed: (data.renames || []).length });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   } finally {
@@ -224,6 +247,7 @@ function xoaToanBoKetQua() {
     var sh = sheet_(n);
     if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clear();
   });
+  PropertiesService.getScriptProperties().setProperty('RESET_AT', String(Date.now()));   // các máy sẽ tự xóa kết quả chạy thử cũ
   rebuildSummary_({});
   return 'Đã xóa toàn bộ kết quả';
 }

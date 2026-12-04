@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.7.2';
+  var VERSION = '1.8.0';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -44,7 +44,10 @@
     conn: load('conn', null),
     configDirty: load('configDirty', true),
     teamsDirty: load('teamsDirty', false),
-    run: load('run', null)
+    run: load('run', null),
+    resetSeen: load('resetSeen', 0),
+    renames: load('renames', []),
+    removed: {}
   };
   S.configDirty = true; // mỗi lần mở web: gửi lại danh sách trường + cấu hình thời gian lên Drive
   if (!S.conn || !S.conn.url) { S.conn = { url: DEFAULT_CONN.url, key: DEFAULT_CONN.key }; }
@@ -54,7 +57,15 @@
 
   function saveTeams() { save('teams', S.teams); S.teamsDirty = true; save('teamsDirty', true); markConfigDirty(); setTimeout(function () { teamSync(); }, 800); }
   function saveSettings() { save('settings', S.settings); markConfigDirty(); }
-  function saveResults() { save('results', S.results); }
+  // Gộp với bản đang lưu (tab khác có thể vừa lưu thêm) thay vì ghi đè cả khối: không mất kết quả
+  function saveResults() {
+    var stored = load('results', []), mine = {};
+    S.results.forEach(function (r) { mine[r.id] = 1; });
+    var extra = stored.filter(function (r) { return !mine[r.id] && !S.removed[r.id]; });
+    if (extra.length) S.results = extra.concat(S.results).sort(function (a, b) { return (a.savedAt || 0) - (b.savedAt || 0); });
+    save('results', S.results);
+  }
+  function removeResult(id) { S.removed[id] = 1; }
   function saveSel() { save('sel', S.sel); }
   function saveRun() { save('run', S.run); }
   function markConfigDirty() { S.configDirty = true; save('configDirty', true); scheduleSync(1500); }
@@ -204,34 +215,48 @@
   }
 
   // ---------------------------------------------------------------- lõi bấm giờ
+  // Đo thời gian bằng đồng hồ đơn điệu (performance.now) trong phiên: giờ hệ thống bị chỉnh hay tự đồng bộ
+  // giữa lượt cũng không làm đồng hồ thi nhảy. Giờ hệ thống (segStart, pauseStart) chỉ dùng để khôi phục khi tải lại trang.
+  var SID = uid();
+  var perf = (window.performance && performance.now) ? function () { return performance.now(); } : function () { return Date.now(); };
+  function sinceMs(wall, mono, sid) { return Math.max(0, sid === SID ? perf() - mono : Date.now() - wall); }
   function newRun() {
     var r = currentRound();
     return {
       status: 'ready', roundId: r.id, limitMs: r.limit * 1000, type: r.type, warnMs: (r.warn || 0) * 1000,
-      accMs: 0, segStart: 0, startAt: 0, pauses: 0, pauseMs: 0, pauseStart: 0,
+      accMs: 0, segStart: 0, segMono: 0, startAt: 0, pauses: 0, pauseMs: 0, pauseStart: 0, pauseMono: 0, sid: SID,
       events: [], overNotified: false, warnNotified: false, lastBeep: null,
       prevStatus: null, stopAt: 0, stopElapsed: 0
     };
   }
   if (!S.run) S.run = newRun();
+  // Tải lại trang giữa lượt: tính phần đã trôi bằng giờ hệ thống một lần, rồi chuyển sang đồng hồ đơn điệu của phiên mới
+  if (S.run.sid !== SID) {
+    var Rl = S.run, pn = perf();
+    if (Rl.status === 'running') Rl.segMono = pn - Math.max(0, Date.now() - Rl.segStart);
+    if (Rl.status === 'paused' || (Rl.status === 'confirm' && Rl.prevStatus === 'paused')) Rl.pauseMono = pn - Math.max(0, Date.now() - Rl.pauseStart);
+    if (Rl.status === 'confirm' && Rl.prevStatus === 'running') Rl.segMono = pn - Math.max(0, Date.now() - Rl.segStart);
+    Rl.sid = SID; save('run', Rl);
+  }
 
-  function elapsed(now) {
+  function elapsed() {
     var R = S.run;
     if (R.status === 'confirm') return R.stopElapsed;
-    return R.accMs + (R.status === 'running' ? now - R.segStart : 0);
+    return R.accMs + (R.status === 'running' ? sinceMs(R.segStart, R.segMono, R.sid) : 0);
   }
   function logEvent(ev, now) { S.run.events.push({ ev: ev, at: now, el: Math.round(elapsed(now)) }); }
 
   function toggle() {
     var R = S.run, now = Date.now();
+    var pn = perf(); R.sid = SID;
     if (R.status === 'ready') {
-      R.status = 'running'; R.startAt = now; R.segStart = now; R.accMs = 0;
+      R.status = 'running'; R.startAt = now; R.segStart = now; R.segMono = pn; R.accMs = 0;
       logEvent('Bắt đầu', now); requestWake();
     } else if (R.status === 'running') {
-      R.accMs += now - R.segStart; R.status = 'paused'; R.pauseStart = now; R.pauses++;
+      R.accMs += sinceMs(R.segStart, R.segMono, SID); R.status = 'paused'; R.pauseStart = now; R.pauseMono = pn; R.pauses++;
       logEvent('Tạm dừng', now);
     } else if (R.status === 'paused') {
-      R.pauseMs += now - R.pauseStart; R.segStart = now; R.status = 'running';
+      R.pauseMs += sinceMs(R.pauseStart, R.pauseMono, SID); R.segStart = now; R.segMono = pn; R.status = 'running';
       logEvent('Tiếp tục', now); requestWake();
     } else return;
     saveRun(); renderAll();
@@ -241,7 +266,8 @@
     var R = S.run;
     if (R.status !== 'running' && R.status !== 'paused') return;
     var now = Date.now();
-    R.stopElapsed = elapsed(now); R.stopAt = now; R.prevStatus = R.status; R.status = 'confirm';
+    R.stopElapsed = elapsed(now); R.stopAt = now; R.stopPause = R.status === 'paused' ? sinceMs(R.pauseStart, R.pauseMono, R.sid) : 0;
+    R.prevStatus = R.status; R.status = 'confirm';
     logEvent('Kết thúc', now);
     saveRun(); renderAll(); showFinishConfirm();
   }
@@ -278,7 +304,7 @@
     var R = S.run;
     if (R.status !== 'confirm') return;
     var team = currentTeam(), round = currentRound();
-    var pauseMs = R.pauseMs + (R.prevStatus === 'paused' ? R.stopAt - R.pauseStart : 0);
+    var pauseMs = R.pauseMs + (R.prevStatus === 'paused' ? (R.stopPause || 0) : 0);
     var over = overOf(R.stopElapsed, R.limitMs);
     var res = {
       id: uid(), savedAt: Date.now(), date: fmtDate(new Date(R.startAt)),
@@ -540,7 +566,7 @@
           var name = $('fName').value.trim();
           if (!name) { toast('Hãy nhập tên trường'); return false; }
           if (isNew) { var nt = { id: uid(), name: name, unit: '' }; S.teams.push(nt); if (!S.sel.teamId && S.run.status === 'ready') { S.sel.teamId = nt.id; saveSel(); } }
-          else { t.name = name; t.unit = ''; }
+          else { if (t.name !== name) queueRename(t.id, t.name, name); t.name = name; t.unit = ''; }
           saveTeams(); renderPanel(); renderAll(); toast(isNew ? 'Đã thêm trường' : 'Đã lưu');
         } }
       ]
@@ -663,6 +689,7 @@
     var h = '<div class="pb-row"><button class="pbtn" data-p="sync-now">⟳ Đồng bộ lên Drive</button>' +
       '<button class="pbtn light" data-p="csv-detail">⬇ Xuất Excel (chi tiết)</button>' +
       '<button class="pbtn light" data-p="csv-summary">⬇ Xuất Excel (tổng hợp)</button>' +
+      (list.length ? '<button class="pbtn danger" data-p="res-clear-local">Xóa toàn bộ kết quả trên máy</button>' : '') +
       '<span class="pb-note">' + list.length + ' kết quả · ' + (pending ? pending + ' chưa gửi lên Drive' : 'đã gửi hết') + '</span></div>';
     if (!list.length) h += '<p style="font-size:1.3rem;color:var(--muted);margin-top:2rem">Chưa có kết quả nào.</p>';
     else {
@@ -754,11 +781,19 @@
         break;
       case 'csv-detail': exportDetail(); break;
       case 'csv-summary': exportSummary(); break;
+      case 'res-clear-local':
+        if (S.run.status !== 'ready') { toast('Đang tính giờ'); break; }
+        var unsent = S.results.filter(function (r) { return !r.synced && !r.deleted; }).length;
+        confirmBox('Xóa toàn bộ kết quả trên máy?', 'Xóa <b>' + S.results.length + '</b> kết quả khỏi máy này (dùng để làm sạch dữ liệu chạy thử). Kết quả đã gửi vẫn còn trên Google Sheet' +
+          (unsent ? '; <b style="color:var(--red)">' + unsent + ' kết quả chưa gửi sẽ mất</b>' : '') + '.', 'Xóa hết', function () {
+          S.results.forEach(function (r) { removeResult(r.id); }); S.results = []; saveResults(); renderPanel(); renderAll(); toast('Đã xóa kết quả trên máy');
+        }, true);
+        break;
       case 'res-del':
         confirmBox('Xóa kết quả?', 'Xóa kết quả này khỏi máy?', 'Xóa', function () {
           for (var q = 0; q < S.results.length; q++) if (S.results[q].id === id) {
             if (S.results[q].synced) { S.results[q].deleted = true; S.results[q].synced = false; }
-            else S.results.splice(q, 1);
+            else { removeResult(id); S.results.splice(q, 1); }
             break;
           }
           saveResults(); renderPanel(); syncNow();
@@ -853,17 +888,20 @@
   }
   function syncNow(manual) {
     if (!S.conn.url) { renderSync(); if (manual) toast('Chưa kết nối Google Drive – mở link kết nối hoặc vào Cài đặt thời gian'); return; }
-    if (syncing) return;
+    if (syncing || tabBlocked) return;
     var pending = S.results.filter(function (r) { return !r.synced; }).slice(0, 40);
     if (!pending.length && !S.configDirty) { renderSync(); if (manual) toast('Đã đồng bộ hết'); return; }
     syncing = true; renderSync();
-    var payload = { action: 'sync', key: S.conn.key, device: S.settings.device, results: pending, config: configPayload() };
+    var renames = S.renames.slice();
+    var payload = { action: 'sync', key: S.conn.key, device: S.settings.device, results: pending, config: configPayload(), renames: renames, resetSeen: S.resetSeen };
     post(payload).then(function (res) {
       syncing = false;
       if (!res.ok) throw new Error(res.error || 'Lỗi máy chủ');
+      applyReset(res.resetAt);
       var ok = {}; (res.saved || []).forEach(function (id) { ok[id] = 1; });
       S.results.forEach(function (r) { if (ok[r.id]) r.synced = true; });
-      S.results = S.results.filter(function (r) { return !(r.deleted && r.synced); });
+      S.results = S.results.filter(function (r) { var gone = r.deleted && r.synced; if (gone) removeResult(r.id); return !gone; });
+      if (renames.length) { S.renames = S.renames.slice(renames.length); save('renames', S.renames); }
       saveResults(); S.configDirty = false; save('configDirty', false); lastSyncError = '';
       var rs = $('resSync'); if (rs) rs.textContent = '✓ Đã lưu lên Google Drive';
       renderSync(); if (panelKind === 'history') renderPanel();
@@ -888,12 +926,32 @@
   window.addEventListener('online', function () { lastSyncError = ''; syncNow(); });
   setInterval(function () { syncNow(); }, 30000);
 
+  // Đổi tên trường đã có kết quả: giữ mã trường (dấu "Đã thi" còn nguyên), sửa tên trong kết quả trên máy,
+  // và báo máy chủ sửa tên ở tab Chi tiết để Tổng hợp không tách thành 2 dòng.
+  function queueRename(id, from, to) {
+    if (!from || !to || norm(from) === norm(to)) return;
+    S.results.forEach(function (r) { if (r.teamId === id) r.teamName = to; });
+    saveResults();
+    S.renames.push({ from: from, to: to }); save('renames', S.renames); markConfigDirty();
+  }
+  // Google Sheet vừa được làm sạch (xoaToanBoKetQua): bỏ kết quả chạy thử cũ trên máy.
+  // Bỏ kết quả đã gửi trước đó (đã bị xóa trên Sheet) và kết quả lưu trước mốc xóa; giữ kết quả mới.
+  function applyReset(at) {
+    at = Number(at) || 0;
+    if (!at || at <= S.resetSeen) return;
+    var drop = 0;
+    S.results = S.results.filter(function (r) { var old = r.synced || (r.savedAt || 0) < at; if (old) { removeResult(r.id); drop++; } return !old; });
+    S.resetSeen = at; save('resetSeen', at); saveResults();
+    if (drop) { toast('Đã xóa ' + drop + ' kết quả chạy thử (Google Sheet vừa được làm sạch)', 4000); renderAll(); if (panelKind) renderPanel(); }
+  }
+
   // ---------------------------------------------------------------- danh sách trường <-> Google Sheet
   // Nhập tên trường ở tab "Danh sách trường" trên Google Sheet: web tự lấy về. Sửa trên web: web ghi ngược lên Sheet.
   var teamSyncing = false, lastTeamSync = 0, teamSyncAgain = false;
   function norm(n) { return String(n || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   function teamSync(manual) {
     if (!S.conn.url) { if (manual) toast('Chưa kết nối Google Drive'); return; }
+    if (tabBlocked) return;
     if (teamSyncing) { teamSyncAgain = true; return; }   // đang bận: chạy lại ngay sau khi xong
     teamSyncing = true;
     var names = S.teams.map(function (t) { return t.name; });
@@ -902,12 +960,14 @@
       post({ action: 'setTeams', key: S.conn.key, teams: names }).then(function (res) {
         done();
         var same = S.teams.map(function (t) { return t.name; }).join('|') === names.join('|');
+        if (res) applyReset(res.resetAt);
         if (res && res.ok && same) { S.teamsDirty = false; save('teamsDirty', false); if (manual) toast('✓ Đã ghi danh sách trường lên Google Sheet'); }
       }).catch(function () { done(); if (manual) toast('Chưa ghi được lên Google Sheet (mất mạng?)'); });
       return;
     }
     post({ action: 'getTeams', key: S.conn.key }).then(function (res) {
       done();
+      if (res) applyReset(res.resetAt);
       if (!res || !res.ok || !res.teams) { if (manual) toast('Chưa lấy được danh sách (máy chủ cũ?)'); return; }
       if (S.teamsDirty) { setTimeout(function () { teamSync(); }, 100); return; }  // trong lúc chờ, web vừa sửa danh sách: ghi lên Sheet trước
       var sheet = res.teams;
@@ -918,8 +978,14 @@
       }
       if (sheet.map(norm).join('|') === S.teams.map(function (t) { return norm(t.name); }).join('|')) { if (manual) toast('Danh sách trường đã khớp với Google Sheet'); return; }
       if (S.run.status !== 'ready') return;                 // đang tính giờ: để lượt sau
-      var byName = {}; S.teams.forEach(function (t) { byName[norm(t.name)] = t; });
-      S.teams = sheet.map(function (n) { var old = byName[norm(n)]; return { id: old ? old.id : uid(), name: n, unit: '' }; });
+      var byName = {}, inSheet = {}, sameLen = sheet.length === S.teams.length, oldTeams = S.teams;
+      oldTeams.forEach(function (t) { byName[norm(t.name)] = t; });
+      sheet.forEach(function (n) { inSheet[norm(n)] = 1; });
+      S.teams = sheet.map(function (n, i) {
+        var old = byName[norm(n)], cand = oldTeams[i];
+        if (!old && sameLen && cand && !inSheet[norm(cand.name)]) { old = cand; queueRename(cand.id, cand.name, n); }   // sửa tên tại chỗ
+        return { id: old ? old.id : uid(), name: n, unit: '' };
+      });
       save('teams', S.teams); markConfigDirty();
       if (S.sel.teamId && teamIndex(S.sel.teamId) < 0) { S.sel.teamId = null; saveSel(); }
       if (!S.sel.teamId && S.teams.length) { S.sel.teamId = S.teams[0].id; saveSel(); }
@@ -983,6 +1049,7 @@
   }, true);
 
   document.addEventListener('keydown', function (e) {
+    if (tabBlocked) { e.preventDefault(); return; }
     if ((e.target.tagName || '').toLowerCase() === 'button' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); e.target.blur(); }
     var tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select';
     if ($('modalBg').classList.contains('show')) {
@@ -999,6 +1066,42 @@
     else if (e.key === 'Enter') { e.preventDefault(); finish(); }
     else if (e.key === 'n' || e.key === 'N') nextTeam();
     else if (e.key === 'r' || e.key === 'R') reset();
+  });
+
+  // ---------------------------------------------------------------- chỉ dùng một tab
+  var tabBlocked = false, bc = null;
+  function blockTab(on) {
+    tabBlocked = on;
+    var el = $('tabBlock');
+    if (on && !el) {
+      el = document.createElement('div'); el.id = 'tabBlock';
+      el.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(0,30,80,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;font:600 22px Roboto,sans-serif;text-align:center;padding:40px');
+      el.innerHTML = '<div>Web bấm giờ đang mở ở một tab hoặc cửa sổ khác.<br>Dùng hai nơi cùng lúc có thể làm mất kết quả.</div>' +
+        '<button id="tabTake" style="font:700 20px Roboto,sans-serif;padding:14px 28px;border-radius:10px;border:0;background:#fff;color:#003284;cursor:pointer">Dùng tab này</button>';
+      document.body.appendChild(el);
+      $('tabTake').addEventListener('click', function () { if (bc) bc.postMessage({ t: 'takeover', id: SID }); location.reload(); });
+    }
+    if (el) el.style.display = on ? 'flex' : 'none';
+  }
+  try {
+    if ('BroadcastChannel' in window) {
+      bc = new BroadcastChannel('htpcmt');
+      bc.onmessage = function (e) {
+        var m = e.data || {}; if (m.id === SID) return;
+        if (m.t === 'hello' && !tabBlocked) bc.postMessage({ t: 'busy', id: SID });
+        else if (m.t === 'busy' || m.t === 'takeover') blockTab(true);
+      };
+      bc.postMessage({ t: 'hello', id: SID });
+    }
+  } catch (e) {}
+  // Tab khác (hoặc cửa sổ khác) vừa ghi: cập nhật theo, không ghi đè ngược lại
+  window.addEventListener('storage', function (e) {
+    if (!e.key || e.key.indexOf(NS) !== 0) return;
+    var k = e.key.slice(NS.length);
+    if (k === 'results') { S.results = load('results', []).filter(function (r) { return !S.removed[r.id]; }); }
+    else if (k === 'teams' || k === 'settings' || k === 'sel') { S[k] = load(k, S[k]); }
+    else return;
+    renderAll(); if (panelKind) renderPanel();
   });
 
   // ---------------------------------------------------------------- khởi động
