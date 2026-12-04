@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.6.1';
+  var VERSION = '1.6.2';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -108,7 +108,7 @@
     setTimeout(centerDigits, 0);
   }
   // Màn hình dọc: cụm "phần thi – tên trường – đồng hồ" đặt ngay dưới đầu trang (ở ~24% chiều cao, theo yêu cầu BTC)
-  var BLOCK_TOP_REM = 29;
+  var BLOCK_TOP_REM = 21;
   function centerDigits() {
     var cb = document.querySelector('.center-block'), big = document.getElementById('big');
     if (!cb || !big) return;
