@@ -19,20 +19,20 @@ Web tự nhận màn hình dọc (1080×1920) hay ngang. Màn hình dọc dùng 
 
 | Việc | Cách làm |
 |---|---|
-| Nhập đội | ☰ **Đội thi** → ＋ Thêm đội / **Dán danh sách từ Excel** (mỗi dòng: Tên đội ⇥ Đơn vị). Sửa, xóa, đổi thứ tự ↑↓ ngay trong menu |
+| Nhập trường | ☰ **Trường dự thi** → ＋ Thêm trường / **Dán danh sách từ Excel** (mỗi dòng một trường; mỗi trường một đội). Sửa, xóa, đổi thứ tự ↑↓ ngay trong menu |
 | Cài thời gian | ⚙ **Cài đặt thời gian** → chọn “Theo từng phần thi” hoặc “Một mốc cho toàn bộ bài thi”; thêm/sửa/xóa phần thi, kiểu đếm, mốc cảnh báo |
 | Chọn phần thi | Bấm nút đỏ tên phần thi phía trên tên đội |
 | Cộng/trừ giờ cho lượt này | Hàng “Thời gian lượt này”: ±10 giây, ±1 phút, Nhập số… |
 | Bắt đầu / Tạm dừng | Nút ▶ hoặc phím **Space** (bút trình chiếu: PageDown) |
 | Kết thúc & lưu | Nút ■ hoặc phím **Enter** – đồng hồ dừng đúng lúc bấm; bấm nhầm thì chọn “tiếp tục tính giờ” |
-| Đội tiếp theo | Nút “Đội tiếp theo” hoặc phím **N** |
+| Trường tiếp theo | Nút “Trường tiếp theo” hoặc phím **N** |
 | Xem lại / xuất file | ≡ **Lịch sử** → Đồng bộ lên Drive, Xuất Excel (chi tiết / tổng hợp) |
 
 Khi đồng hồ chạy, các nút tự ẩn; chạm hoặc di chuột là hiện lại. Lỡ tải lại trang, đồng hồ vẫn chạy tiếp đúng giờ.
 
 ## Dữ liệu trên Google Drive
 
-File **“Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026”** trong thư mục Drive của hội thi, gồm các tab: **Tổng hợp** (mỗi đội một dòng, mỗi phần thi một cột, tổng thời gian và tổng vượt giờ), **Chi tiết** (mỗi lượt một dòng), **Đội thi**, **Cấu hình thời gian**, **Nhật ký** (diễn biến bắt đầu/tạm dừng/kết thúc).
+File **“Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026”** trong thư mục Drive của hội thi, gồm các tab: **Tổng hợp** (mỗi trường một dòng, mỗi phần thi một cột, tổng thời gian và tổng vượt giờ), **Chi tiết** (mỗi lượt một dòng), **Đội thi**, **Cấu hình thời gian**, **Nhật ký** (diễn biến bắt đầu/tạm dừng/kết thúc).
 
 Mất mạng: kết quả vẫn lưu trên máy, có mạng lại web tự gửi bù (không trùng). Cuối mỗi buổi nên xuất thêm file Excel dự phòng.
 

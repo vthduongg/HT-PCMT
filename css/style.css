@@ -297,3 +297,18 @@ body.portrait { background: #0a76d1; }
 .portrait .round-chip { font-size: 2.6rem; }
 .portrait .team-name { font-size: 6rem; }
 .portrait .team-unit { font-size: 2.8rem; }
+
+/* ===== v1.4: cụm đồng hồ nằm chính giữa màn hình ===== */
+.center-block { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.center-block .info { margin-top: 0; }
+.team-unit:empty { display: none; }
+/* dọc: căn tuyệt đối theo chiều cao toàn màn hình */
+.portrait .main { position: static; }
+.portrait .center-block { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); flex: none; padding: 0 3rem; pointer-events: none; }
+.portrait .center-block .round-chip, .portrait .center-block .team-name { pointer-events: auto; }
+.portrait .info { margin-top: 0; }
+.portrait .clock-wrap { margin-top: 3rem; }
+.portrait .team-name { margin-top: 2.2rem; }
+body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #0a76d1 50%, #2f6a24 50%, #2f6a24 100%); }
+.portrait .center-block { top: 0; transform: none; }
+body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #1c9ae6 22%, #5cc3f3 48%, #bfe8fb 70%, #e9f8ff 100%); }

@@ -64,7 +64,7 @@
 
     <main class="main">
       <div class="toolbar ctl">
-        <button class="tb" data-action="open-teams">☰ Đội thi</button>
+        <button class="tb" data-action="open-teams">☰ Trường dự thi</button>
         <button class="tb" data-action="open-settings">⚙ Cài đặt thời gian</button>
         <button class="tb" data-action="open-history">≡ Lịch sử</button>
         <span class="tb-spacer"></span>
@@ -72,11 +72,12 @@
         <button class="tb" data-action="go-home">⌂ Trang chủ</button>
       </div>
 
+      <div class="center-block">
       <div class="info">
         <div class="round-row">
           <button class="round-chip" data-action="pick-round" id="roundName">PHẦN THI</button>
         </div>
-        <button class="team-name" data-action="open-teams" id="teamName">Chưa chọn đội thi</button>
+        <button class="team-name" data-action="open-teams" id="teamName">Chưa chọn trường dự thi</button>
         <div class="team-unit" id="teamUnit"></div>
       </div>
 
@@ -85,6 +86,7 @@
         <div class="big" id="big">00:00</div>
         <div class="bar"><div class="bar-fill" id="barFill"></div></div>
         <div class="status-line"><span id="limitText">Quy định: --:--</span> · <b id="statusText">SẴN SÀNG</b></div>
+      </div>
       </div>
 
       <div class="adjust ctl" id="adjustRow">
@@ -101,9 +103,9 @@
         <button class="btn btn-go" id="btnStart" data-action="toggle">▶ Bắt đầu</button>
         <button class="btn btn-stop" id="btnFinish" data-action="finish">■ Kết thúc &amp; lưu</button>
         <button class="btn btn-ghost" id="btnReset" data-action="reset">↺ Đặt lại</button>
-        <button class="btn btn-ghost" id="btnNext" data-action="next-team">Đội tiếp theo ▸</button>
+        <button class="btn btn-ghost" id="btnNext" data-action="next-team">Trường tiếp theo ▸</button>
       </div>
-      <div class="hint ctl">Phím tắt: Space bắt đầu/tạm dừng · Enter kết thúc &amp; lưu · N đội tiếp theo · F toàn màn hình</div>
+      <div class="hint ctl">Phím tắt: Space bắt đầu/tạm dừng · Enter kết thúc &amp; lưu · N trường tiếp theo · F toàn màn hình</div>
     </main>
     <div class="lotus"></div>
     <div class="flash" id="flash"></div>

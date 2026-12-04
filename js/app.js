@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -45,6 +45,7 @@
     configDirty: load('configDirty', true),
     run: load('run', null)
   };
+  S.configDirty = true; // mỗi lần mở web: gửi lại danh sách trường + cấu hình thời gian lên Drive
   if (!S.conn || !S.conn.url) { S.conn = { url: DEFAULT_CONN.url, key: DEFAULT_CONN.key }; }
   if (!S.settings.layoutV) { S.settings.ctlSide = 'center'; S.settings.layoutV = 2; save('settings', S.settings); }
   if (!S.settings.whole) S.settings.whole = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.whole));
@@ -102,7 +103,18 @@
     document.documentElement.style.fontSize = (16 * s) + 'px';
     var st = document.getElementById('stage');
     st.style.width = (W * s) + 'px'; st.style.height = (H * s) + 'px';
-    st.style.left = ((w - W * s) / 2) + 'px'; st.style.top = (portrait ? (h - H * s) : (h - H * s) / 2) + 'px'; // dọc: canh đáy, phần thừa ở trên liền màu trời
+    st.style.left = ((w - W * s) / 2) + 'px'; st.style.top = ((h - H * s) / 2) + 'px';
+    setTimeout(centerDigits, 0);
+  }
+  // Đặt con số đồng hồ đúng tâm màn hình (màn hình dọc), bất kể tên trường dài hay ngắn
+  function centerDigits() {
+    var cb = document.querySelector('.center-block'), big = document.getElementById('big');
+    if (!cb || !big) return;
+    if (!document.body.classList.contains('portrait') || !document.body.classList.contains('screen-timer')) { cb.style.top = ''; return; }
+    var stageH = document.getElementById('stage').clientHeight;
+    var rb = big.getBoundingClientRect(), rc = cb.getBoundingClientRect();
+    var bigMid = rb.top + rb.height / 2 - rc.top;        // tâm con số tính từ đỉnh center-block
+    cb.style.top = Math.round(stageH / 2 - bigMid) + 'px';
   }
   function applySide() { var sd = S.settings.ctlSide; document.body.classList.toggle('ctl-left', sd === 'left'); document.body.classList.toggle('ctl-right', sd === 'right'); }
   window.addEventListener('resize', fit); fit(); applySide();
@@ -226,7 +238,7 @@
       title: 'Kết thúc lượt thi',
       noEsc: true,
       body:
-        '<p><b>' + esc(team ? team.name : 'Chưa chọn đội') + '</b>' + (team && team.unit ? ' – ' + esc(team.unit) : '') + '</p>' +
+        '<p><b>' + esc(team ? team.name : 'Chưa chọn trường') + '</b>' + '</p>' +
         '<p>Phần thi: <b>' + esc(round.name) + '</b> · Quy định: ' + (R.limitMs ? fmt(R.limitMs) : 'không giới hạn') + '</p>' +
         '<div class="result-big' + (over ? ' over' : '') + '">' + fmt(R.stopElapsed, true) + '</div>' +
         (over ? '<p style="color:var(--red)"><b>Vượt giờ: +' + fmt(over, true) + '</b></p>' : '<p style="color:#0a7d3b"><b>Đúng giờ</b></p>') +
@@ -254,7 +266,7 @@
     var res = {
       id: uid(), savedAt: Date.now(), date: fmtDate(new Date(R.startAt)),
       roundId: round.id, roundName: round.name, type: R.type, limitMs: R.limitMs,
-      teamId: team ? team.id : '', stt: team ? teamIndex(team.id) + 1 : '', teamName: team ? team.name : '(chưa chọn đội)', teamUnit: team ? (team.unit || '') : '',
+      teamId: team ? team.id : '', stt: team ? teamIndex(team.id) + 1 : '', teamName: team ? team.name : '(chưa chọn trường)', teamUnit: '',
       startAt: R.startAt, endAt: R.stopAt, elapsedMs: Math.round(R.stopElapsed), overMs: Math.round(over),
       pauses: R.pauses, pauseMs: Math.round(pauseMs), events: R.events, device: S.settings.device || '', note: note || '', synced: false
     };
@@ -281,14 +293,14 @@
     modal({
       title: 'Đã lưu kết quả',
       body:
-        '<p><b>' + esc(res.teamName) + '</b>' + (res.teamUnit ? ' – ' + esc(res.teamUnit) : '') + '</p>' +
+        '<p><b>' + esc(res.teamName) + '</b></p>' +
         '<p>Phần thi: <b>' + esc(res.roundName) + '</b></p>' +
         '<div class="result-big' + (res.overMs ? ' over' : '') + '">' + fmt(res.elapsedMs, true) + '</div>' +
         '<p>' + (res.overMs ? '<b style="color:var(--red)">Vượt giờ +' + fmt(res.overMs, true) + '</b>' : '<b style="color:#0a7d3b">Đúng giờ</b>') + '</p>' +
         '<p class="pb-note" id="resSync">' + syncTxt + '</p>',
       buttons: [
         { label: 'Đóng', cls: 'light', onClick: function () {} },
-        { label: 'Đội tiếp theo ▸', primary: true, onClick: function () { nextTeam(); } }
+        { label: 'Trường tiếp theo ▸', primary: true, onClick: function () { nextTeam(); } }
       ]
     });
   }
@@ -302,11 +314,11 @@
       if (!hasResult(t.id, round.id)) { selectTeam(t.id); return; }
     }
     selectTeam(S.teams[(start + 1 + n) % n].id);
-    toast('Tất cả các đội đã thi phần này');
+    toast('Tất cả các trường đã thi phần này');
   }
 
   function selectTeam(id) {
-    if (S.run.status !== 'ready' && S.sel.teamId !== id) { toast('Đang tính giờ – kết thúc lượt trước khi đổi đội'); return false; }
+    if (S.run.status !== 'ready' && S.sel.teamId !== id) { toast('Đang tính giờ – kết thúc lượt trước khi đổi trường'); return false; }
     S.sel.teamId = id; saveSel(); renderAll(); return true;
   }
   function selectRound(id) {
@@ -347,7 +359,7 @@
     }
     var fullCls = cls + (R.status === 'paused' ? ' paused' : '') + (text.length > 6 ? ' long' : '');
     if (text !== lastBig) { $('big').textContent = text; lastBig = text; }
-    if (fullCls !== lastClass) { $('big').className = 'big ' + fullCls; lastClass = fullCls; }
+    if (fullCls !== lastClass) { $('big').className = 'big ' + fullCls; lastClass = fullCls; centerDigits(); }
     var bf = $('barFill'); bf.style.width = barPct.toFixed(2) + '%'; bf.className = 'bar-fill ' + barCls;
     var st = $('statusText');
     var stText = { ready: 'SẴN SÀNG', running: cls === 'over' ? 'VƯỢT GIỜ' : (cls === 'warn' ? 'SẮP HẾT GIỜ' : 'ĐANG TÍNH GIỜ'), paused: 'TẠM DỪNG', confirm: 'ĐÃ DỪNG' }[R.status];
@@ -365,9 +377,9 @@
   function renderAll() {
     var R = S.run, round = currentRound(), team = currentTeam();
     $('roundName').textContent = round.name;
-    $('teamName').textContent = team ? team.name : 'Chưa chọn đội thi';
+    $('teamName').textContent = team ? team.name : 'Chưa chọn trường dự thi';
     var tl = team ? team.name.length : 0; $('teamName').className = 'team-name' + (tl > 34 ? ' xlong' : tl > 22 ? ' long' : '');
-    $('teamUnit').textContent = team ? (team.unit || '') : '';
+    $('teamUnit').textContent = '';
     $('limitText').textContent = R.limitMs > 0 ? ('Quy định: ' + fmt(R.limitMs) + (R.limitMs !== round.limit * 1000 && R.status === 'ready' ? ' (đã chỉnh)' : '')) : 'Đếm xuôi – không giới hạn';
     var bs = $('btnStart');
     bs.textContent = R.status === 'running' ? '❚❚ Tạm dừng' : (R.status === 'paused' ? '▶ Tiếp tục' : '▶ Bắt đầu');
@@ -379,6 +391,7 @@
     document.body.classList.toggle('running', R.status !== 'ready');
     if (R.status !== 'running') setIdle(false);
     renderSync();
+    centerDigits();
   }
 
   // ---------------------------------------------------------------- tự ẩn nút khi chạy
@@ -397,7 +410,7 @@
     document.body.classList.remove('screen-home', 'screen-timer');
     document.body.classList.add('screen-' + name);
     var el = $(name); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
-    if (name === 'timer') { renderAll(); poke(); }
+    if (name === 'timer') { renderAll(); poke(); setTimeout(centerDigits, 50); }
   }
 
   // ---------------------------------------------------------------- hộp thoại
@@ -446,21 +459,21 @@
   $('overlay').addEventListener('click', function (e) { if (e.target === $('overlay')) closePanel(); });
 
   // ----- Menu đội thi
-  function openTeams() { openPanel('teams', 'Menu đội thi'); }
+  function openTeams() { openPanel('teams', 'Trường dự thi'); }
   function renderTeamsPanel() {
     var round = currentRound();
-    var h = '<div class="pb-row"><button class="pbtn" data-p="team-add">＋ Thêm đội</button>' +
+    var h = '<div class="pb-row"><button class="pbtn" data-p="team-add">＋ Thêm trường</button>' +
       '<button class="pbtn light" data-p="team-paste">Dán danh sách từ Excel</button>' +
       '<span style="flex:1"></span>' +
       (S.teams.length ? '<button class="pbtn danger" data-p="team-clear">Xóa tất cả</button>' : '') + '</div>' +
-      '<div class="pb-note">Chạm vào một dòng để chọn đội đang thi. Cột “Đã thi” tính theo phần thi đang chọn: <b>' + esc(round.name) + '</b>.</div>';
+      '<div class="pb-note">Mỗi trường một đội. Chạm vào một dòng để chọn trường đang thi. Cột “Đã thi” tính theo phần thi đang chọn: <b>' + esc(round.name) + '</b>.</div>';
     if (!S.teams.length) {
-      h += '<p style="font-size:1.3rem;color:var(--muted);margin-top:2rem">Chưa có đội thi nào. Bấm <b>＋ Thêm đội</b> hoặc <b>Dán danh sách từ Excel</b>.</p>';
+      h += '<p style="font-size:1.3rem;color:var(--muted);margin-top:2rem">Chưa có trường nào. Bấm <b>＋ Thêm trường</b> hoặc <b>Dán danh sách từ Excel</b>.</p>';
     } else {
-      h += '<table class="list"><tr><th style="width:5rem">STT</th><th>Tên đội</th><th>Đơn vị</th><th style="width:6rem">Đã thi</th><th></th></tr>';
+      h += '<table class="list"><tr><th style="width:5rem">STT</th><th>Trường dự thi</th><th style="width:6rem">Đã thi</th><th></th></tr>';
       S.teams.forEach(function (t, i) {
         h += '<tr class="pick' + (t.id === S.sel.teamId ? ' sel' : '') + '" data-pick="' + t.id + '">' +
-          '<td class="num">' + (t.id === S.sel.teamId ? '● ' : '') + pad(i + 1) + '</td><td><b>' + esc(t.name) + '</b></td><td>' + esc(t.unit || '') + '</td>' +
+          '<td class="num">' + (t.id === S.sel.teamId ? '● ' : '') + pad(i + 1) + '</td><td><b>' + esc(t.name) + '</b></td>' +
           '<td>' + (hasResult(t.id, round.id) ? '<span class="done">✓</span>' : '') + '</td>' +
           '<td class="acts"><button class="pbtn small light" data-p="team-edit" data-id="' + t.id + '">Sửa</button>' +
           '<button class="pbtn small danger" data-p="team-del" data-id="' + t.id + '">Xóa</button>' +
@@ -474,26 +487,25 @@
   function teamForm(t) {
     var isNew = !t;
     modal({
-      title: isNew ? 'Thêm đội thi' : 'Sửa đội thi',
-      body: '<div class="field">Tên đội<input id="fName" type="text" value="' + esc(t ? t.name : '') + '" placeholder="VD: Đội 1 / Đội Hoa Phượng"></div>' +
-        '<div class="field">Đơn vị (trường)<input id="fUnit" type="text" value="' + esc(t ? t.unit : '') + '" placeholder="VD: Trường Đại học Sư phạm Hà Nội 2"></div>',
+      title: isNew ? 'Thêm trường dự thi' : 'Sửa tên trường',
+      body: '<div class="field">Tên trường (mỗi trường một đội)<input id="fName" type="text" value="' + esc(t ? t.name : '') + '" placeholder="VD: Trường Đại học Sư phạm Hà Nội 2"></div>',
       buttons: [
         { label: 'Hủy', cls: 'light' },
         { label: isNew ? 'Thêm' : 'Lưu', primary: true, onClick: function () {
-          var name = $('fName').value.trim(), unit = $('fUnit').value.trim();
-          if (!name) { toast('Hãy nhập tên đội'); return false; }
-          if (isNew) { var nt = { id: uid(), name: name, unit: unit }; S.teams.push(nt); if (!S.sel.teamId && S.run.status === 'ready') { S.sel.teamId = nt.id; saveSel(); } }
-          else { t.name = name; t.unit = unit; }
-          saveTeams(); renderPanel(); renderAll(); toast(isNew ? 'Đã thêm đội' : 'Đã lưu');
+          var name = $('fName').value.trim();
+          if (!name) { toast('Hãy nhập tên trường'); return false; }
+          if (isNew) { var nt = { id: uid(), name: name, unit: '' }; S.teams.push(nt); if (!S.sel.teamId && S.run.status === 'ready') { S.sel.teamId = nt.id; saveSel(); } }
+          else { t.name = name; t.unit = ''; }
+          saveTeams(); renderPanel(); renderAll(); toast(isNew ? 'Đã thêm trường' : 'Đã lưu');
         } }
       ]
     });
   }
   function pasteTeams() {
     modal({
-      title: 'Dán danh sách đội từ Excel',
-      body: '<p class="pb-note">Trong Excel, bôi đen các cột <b>Tên đội</b> và <b>Đơn vị</b> (có thể kèm cột STT ở đầu), bấm Ctrl+C rồi dán vào ô dưới. Mỗi dòng là một đội.</p>' +
-        '<div class="field"><textarea id="fPaste" placeholder="Đội 1&#9;Trường Đại học ...&#10;Đội 2&#9;Trường Cao đẳng ..."></textarea></div>' +
+      title: 'Dán danh sách trường từ Excel',
+      body: '<p class="pb-note">Trong Excel, bôi đen cột <b>Tên trường</b> (có thể kèm cột STT ở đầu), bấm Ctrl+C rồi dán vào ô dưới. Mỗi dòng là một trường.</p>' +
+        '<div class="field"><textarea id="fPaste" placeholder="Trường Đại học ...&#10;Trường Cao đẳng ..."></textarea></div>' +
         '<div class="pb-row"><label style="font-size:1.15rem"><input type="checkbox" id="fReplace"> Thay thế toàn bộ danh sách hiện có</label></div>',
       buttons: [
         { label: 'Hủy', cls: 'light' },
@@ -504,13 +516,15 @@
             var cols = line.split('\t').map(function (c) { return c.trim(); });
             if (cols.length === 1 && line.indexOf(';') > 0) cols = line.split(';').map(function (c) { return c.trim(); });
             if (cols.length > 1 && /^\d+\.?$/.test(cols[0])) cols.shift();
-            if (!cols[0] || /^(stt|tên đội|ten doi)$/i.test(cols[0])) return;
-            added.push({ id: uid(), name: cols[0], unit: cols[1] || '' });
+            cols = cols.filter(function (c) { return c; });
+            var nm = cols.length ? cols[cols.length - 1] : '';   // lấy cột cuối (tên trường)
+            if (!nm || /^(stt|tên trường|ten truong|đơn vị|tên đội)$/i.test(nm)) return;
+            added.push({ id: uid(), name: nm, unit: '' });
           });
           if (!added.length) { toast('Không đọc được dòng nào'); return false; }
           if ($('fReplace').checked) { S.teams = added; if (S.run.status === 'ready') S.sel.teamId = added[0].id; }
           else { S.teams = S.teams.concat(added); if (!S.sel.teamId) S.sel.teamId = added[0].id; }
-          saveSel(); saveTeams(); renderPanel(); renderAll(); toast('Đã nhập ' + added.length + ' đội');
+          saveSel(); saveTeams(); renderPanel(); renderAll(); toast('Đã nhập ' + added.length + ' trường');
         } }
       ]
     });
@@ -603,7 +617,7 @@
       '<span class="pb-note">' + list.length + ' kết quả · ' + (pending ? pending + ' chưa gửi lên Drive' : 'đã gửi hết') + '</span></div>';
     if (!list.length) h += '<p style="font-size:1.3rem;color:var(--muted);margin-top:2rem">Chưa có kết quả nào.</p>';
     else {
-      h += '<table class="list"><tr><th>Lúc</th><th>Phần thi</th><th>Đội</th><th>Quy định</th><th>Thực hiện</th><th>Vượt giờ</th><th>Drive</th><th></th></tr>';
+      h += '<table class="list"><tr><th>Lúc</th><th>Phần thi</th><th>Trường</th><th>Quy định</th><th>Thực hiện</th><th>Vượt giờ</th><th>Drive</th><th></th></tr>';
       list.forEach(function (r) {
         h += '<tr><td class="num">' + fmtDateTime(r.endAt).slice(0, 16) + '</td><td>' + esc(r.roundName) + '</td><td><b>' + esc(r.teamName) + '</b>' + (r.note ? '<br><span class="pb-note">' + esc(r.note) + '</span>' : '') + '</td>' +
           '<td class="num">' + (r.limitMs ? fmt(r.limitMs) : '–') + '</td><td class="num"><b>' + fmt(r.elapsedMs, true) + '</b></td>' +
@@ -631,8 +645,8 @@
       case 'team-edit': teamForm(S.teams[teamIndex(id)]); break;
       case 'team-del':
         tmp = S.teams[teamIndex(id)];
-        if (S.run.status !== 'ready' && S.sel.teamId === id) { toast('Đội này đang được tính giờ'); break; }
-        confirmBox('Xóa đội?', 'Xóa <b>' + esc(tmp.name) + '</b> khỏi danh sách? (Kết quả đã lưu của đội vẫn được giữ.)', 'Xóa', function () {
+        if (S.run.status !== 'ready' && S.sel.teamId === id) { toast('Trường này đang được tính giờ'); break; }
+        confirmBox('Xóa trường?', 'Xóa <b>' + esc(tmp.name) + '</b> khỏi danh sách? (Kết quả đã lưu vẫn được giữ.)', 'Xóa', function () {
           S.teams.splice(teamIndex(id), 1); if (S.sel.teamId === id) { S.sel.teamId = null; saveSel(); }
           saveTeams(); renderPanel(); renderAll();
         }, true);
@@ -643,7 +657,7 @@
         tmp = S.teams[i]; S.teams[i] = S.teams[j]; S.teams[j] = tmp; saveTeams(); renderPanel(); break;
       case 'team-clear':
         if (S.run.status !== 'ready') { toast('Đang tính giờ'); break; }
-        confirmBox('Xóa tất cả đội?', 'Toàn bộ danh sách đội sẽ bị xóa. Kết quả đã lưu vẫn được giữ.', 'Xóa tất cả', function () {
+        confirmBox('Xóa tất cả trường?', 'Toàn bộ danh sách trường sẽ bị xóa. Kết quả đã lưu vẫn được giữ.', 'Xóa tất cả', function () {
           S.teams = []; S.sel.teamId = null; saveSel(); saveTeams(); renderPanel(); renderAll();
         }, true);
         break;
@@ -729,9 +743,9 @@
   }
   function stamp() { var d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()); }
   function exportDetail() {
-    var rows = [['Ngày thi', 'Phần thi', 'STT', 'Tên đội', 'Đơn vị', 'Kiểu đếm', 'Thời gian quy định', 'Bắt đầu', 'Kết thúc', 'Thời gian thực hiện', 'Vượt giờ', 'Kết luận', 'Số lần tạm dừng', 'Tổng tạm dừng', 'Ghi chú', 'Thiết bị', 'Mã']];
+    var rows = [['Ngày thi', 'Phần thi', 'STT', 'Trường dự thi', 'Kiểu đếm', 'Thời gian quy định', 'Bắt đầu', 'Kết thúc', 'Thời gian thực hiện', 'Vượt giờ', 'Kết luận', 'Số lần tạm dừng', 'Tổng tạm dừng', 'Ghi chú', 'Thiết bị', 'Mã']];
     S.results.filter(function (r) { return !r.deleted; }).forEach(function (r) {
-      rows.push([r.date, r.roundName, r.stt, r.teamName, r.teamUnit, r.type === 'down' ? 'Đếm ngược' : 'Đếm xuôi', r.limitMs ? fmt(r.limitMs) : '', fmtClock(new Date(r.startAt)), fmtClock(new Date(r.endAt)),
+      rows.push([r.date, r.roundName, r.stt, r.teamName, r.type === 'down' ? 'Đếm ngược' : 'Đếm xuôi', r.limitMs ? fmt(r.limitMs) : '', fmtClock(new Date(r.startAt)), fmtClock(new Date(r.endAt)),
         fmt(r.elapsedMs, true), r.overMs ? '+' + fmt(r.overMs, true) : '', r.overMs ? 'Vượt giờ' : 'Đúng giờ', r.pauses, fmt(r.pauseMs, true), r.note, r.device, r.id]);
     });
     download('ChiTiet_BamGio_' + stamp() + '.csv', rows);
@@ -748,10 +762,10 @@
       var key = k + '|' + r.roundName;
       if (!latest[key] || latest[key].endAt < r.endAt) latest[key] = r;
     });
-    var head = ['STT', 'Đội thi', 'Đơn vị'].concat(rs).concat(['Tổng thời gian', 'Tổng vượt giờ', 'Số phần vượt giờ']);
+    var head = ['STT', 'Trường dự thi'].concat(rs).concat(['Tổng thời gian', 'Tổng vượt giờ', 'Số phần vượt giờ']);
     var rows = [head];
     teamKeys.forEach(function (k) {
-      var info = teamInfo[k], row = [info.stt, info.name, info.unit], tot = 0, over = 0, nOver = 0;
+      var info = teamInfo[k], row = [info.stt, info.name], tot = 0, over = 0, nOver = 0;
       rs.forEach(function (rn) {
         var r = latest[k + '|' + rn];
         if (r) { tot += r.elapsedMs; over += r.overMs; if (r.overMs) nOver++; row.push(fmt(r.elapsedMs, true) + (r.overMs ? ' (+' + fmt(r.overMs, true) + ')' : '')); }
@@ -778,7 +792,7 @@
   function configPayload() {
     return {
       mode: S.settings.mode,
-      teams: S.teams.map(function (t, i) { return { stt: i + 1, name: t.name, unit: t.unit || '' }; }),
+      teams: S.teams.map(function (t, i) { return { stt: i + 1, name: t.name, unit: '' }; }),
       rounds: rounds().map(function (r) { return { name: r.name, limit: r.limit, type: r.type, warn: r.warn || 0 }; })
     };
   }
@@ -845,7 +859,7 @@
         case 'finish': finish(); break;
         case 'reset': reset(); break;
         case 'next-team': nextTeam(); break;
-        case 'open-teams': if (S.run.status === 'ready') openTeams(); else toast('Đang tính giờ – kết thúc lượt trước khi đổi đội'); break;
+        case 'open-teams': if (S.run.status === 'ready') openTeams(); else toast('Đang tính giờ – kết thúc lượt trước khi đổi trường'); break;
         case 'open-settings': openPanel('settings', 'Cài đặt thời gian'); break;
         case 'open-history': openPanel('history', 'Lịch sử kết quả'); break;
         case 'close-panel': closePanel(); break;
@@ -901,6 +915,7 @@
   }
   renderAll();
   tick(); setInterval(tick, 100);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(centerDigits);
   setTimeout(function () { syncNow(); }, 2000);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
