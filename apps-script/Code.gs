@@ -98,6 +98,9 @@ function fmt_(ms, tenths) {
   if (tenths) o += '.' + Math.floor((ms % 1000) / 100);
   return o;
 }
+/** Quy tắc làm tròn duy nhất (trùng với web): cắt xuống đến 0,1 giây; vượt giờ tính từ số đã cắt. */
+function tenths_(ms) { return Math.floor(Math.max(0, Number(ms) || 0) / 100); }
+function overTenths_(r) { var lim = Number(r.limitMs) || 0; return lim > 0 ? Math.max(0, tenths_(r.elapsedMs) - Math.ceil(lim / 100)) : 0; }
 function time_(ms) { return ms ? Utilities.formatDate(new Date(Number(ms)), TZ, 'HH:mm:ss') : ''; }
 
 function saveResults_(results, device) {
@@ -115,11 +118,12 @@ function saveResults_(results, device) {
       saved.push(r.id); return;
     }
     if (!ids[r.id]) {
+      var elT = tenths_(r.elapsedMs), ovT = overTenths_(r);
       rows.push([now, r.date || '', r.roundName || '', r.stt || '', r.teamName || '', r.teamUnit || '',
         r.type === 'up' ? 'Đếm xuôi' : 'Đếm ngược', r.limitMs ? fmt_(r.limitMs) : 'Không giới hạn',
-        time_(r.startAt), time_(r.endAt), fmt_(r.elapsedMs, true), r.overMs ? '+' + fmt_(r.overMs, true) : '',
-        r.overMs ? 'Vượt giờ' : 'Đúng giờ', r.pauses || 0, fmt_(r.pauseMs, true), r.note || '', r.device || device,
-        'Hợp lệ', Math.round((r.elapsedMs || 0) / 100) / 10, Math.round((r.overMs || 0) / 100) / 10, r.id, r.roundId || '']);
+        time_(r.startAt), time_(r.endAt), fmt_(elT * 100, true), ovT ? '+' + fmt_(ovT * 100, true) : '',
+        ovT ? 'Vượt giờ' : 'Đúng giờ', r.pauses || 0, fmt_(tenths_(r.pauseMs) * 100, true), r.note || '', r.device || device,
+        'Hợp lệ', elT / 10, ovT / 10, r.id, r.roundId || '']);
       logs.push([now, r.device || device, r.id, r.teamName || '', r.roundName || '',
         (r.events || []).map(function (ev) { return time_(ev.at) + ' ' + ev.ev + ' (' + fmt_(ev.el, true) + ')'; }).join(' → ')]);
       ids[r.id] = -1;
@@ -178,7 +182,7 @@ function rebuildSummary_(cfg) {
         addRound(round, String(r[2]));
       }
       if (!teamInfo[k]) { teamKeys.push(k); teamInfo[k] = { stt: r[3], name: r[4] }; }
-      latest[k + '||' + round] = { el: Number(r[18]) || 0, over: Number(r[19]) || 0, order: i };
+      latest[k + '||' + round] = { el: Math.round((Number(r[18]) || 0) * 10), over: Math.round((Number(r[19]) || 0) * 10), order: i };   // phần mười giây, số nguyên
     });
   }
   var head = ['STT', 'Trường dự thi'].concat(roundNames).concat(['Tổng thời gian', 'Tổng vượt giờ', 'Số phần vượt giờ']);
@@ -190,9 +194,9 @@ function rebuildSummary_(cfg) {
       if (!x) { row.push(''); return; }
       tot += x.el; over += x.over;
       if (x.over > 0) { nOver++; overCells.push([ri, 2 + ci]); }
-      row.push(fmt_(x.el * 1000, true) + (x.over > 0 ? ' (+' + fmt_(x.over * 1000, true) + ')' : ''));
+      row.push(fmt_(x.el * 100, true) + (x.over > 0 ? ' (+' + fmt_(x.over * 100, true) + ')' : ''));
     });
-    row.push(tot ? fmt_(tot * 1000, true) : '', over ? fmt_(over * 1000, true) : '', nOver || '');
+    row.push(tot ? fmt_(tot * 100, true) : '', over ? fmt_(over * 100, true) : '', nOver || '');
     rows.push(row);
   });
 

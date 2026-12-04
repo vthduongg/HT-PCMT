@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.7.1';
+  var VERSION = '1.7.2';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -72,6 +72,10 @@
     return out;
   }
   function fmtSec(sec) { return fmt(sec * 1000); }
+  // Quy tắc làm tròn duy nhất: cắt xuống đến 0,1 giây. Vượt giờ tính từ số đã cắt,
+  // nên màn hình, hộp kết quả, Lịch sử, Excel và Google Sheet luôn cùng một con số.
+  function tenthMs(ms) { return Math.floor(Math.max(0, ms) / 100) * 100; }
+  function overOf(elMs, limitMs) { return limitMs > 0 ? Math.max(0, tenthMs(elMs) - limitMs) : 0; }
   function fmtClock(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
   function fmtDate(d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
   function fmtDateTime(t) { var d = new Date(t); return fmtDate(d) + ' ' + fmtClock(d); }
@@ -118,6 +122,15 @@
     var drum = document.querySelector('.drum-timer');   // tâm vòng trống đồng trùng tâm con số
     if (drum) drum.style.top = Math.round(big.offsetTop + big.offsetHeight / 2) + 'px';
   }
+  // Kết quả lưu từ bản cũ (chưa cắt đến 0,1 s): chuẩn hóa một lần theo quy tắc mới.
+  (function () {
+    var changed = false;
+    S.results.forEach(function (r) {
+      var el = tenthMs(r.elapsedMs), ov = overOf(el, r.limitMs), pm = tenthMs(r.pauseMs);
+      if (el !== r.elapsedMs || ov !== r.overMs || pm !== r.pauseMs) { r.elapsedMs = el; r.overMs = ov; r.pauseMs = pm; changed = true; }
+    });
+    if (changed) saveResults();
+  })();
   function applySide() { var sd = S.settings.ctlSide; document.body.classList.toggle('ctl-left', sd === 'left'); document.body.classList.toggle('ctl-right', sd === 'right'); }
   window.addEventListener('resize', fit); fit(); applySide();
 
@@ -235,7 +248,7 @@
 
   function showFinishConfirm() {
     var R = S.run, team = currentTeam(), round = currentRound();
-    var over = R.limitMs > 0 ? Math.max(0, R.stopElapsed - R.limitMs) : 0;
+    var over = overOf(R.stopElapsed, R.limitMs);
     modal({
       title: 'Kết thúc lượt thi',
       noEsc: true,
@@ -266,13 +279,13 @@
     if (R.status !== 'confirm') return;
     var team = currentTeam(), round = currentRound();
     var pauseMs = R.pauseMs + (R.prevStatus === 'paused' ? R.stopAt - R.pauseStart : 0);
-    var over = R.limitMs > 0 ? Math.max(0, R.stopElapsed - R.limitMs) : 0;
+    var over = overOf(R.stopElapsed, R.limitMs);
     var res = {
       id: uid(), savedAt: Date.now(), date: fmtDate(new Date(R.startAt)),
       roundId: round.id, roundName: round.name, type: R.type, limitMs: R.limitMs,
       teamId: team ? team.id : '', stt: team ? teamIndex(team.id) + 1 : '', teamName: team ? team.name : '(chưa chọn trường)', teamUnit: '',
-      startAt: R.startAt, endAt: R.stopAt, elapsedMs: Math.round(R.stopElapsed), overMs: Math.round(over),
-      pauses: R.pauses, pauseMs: Math.round(pauseMs), events: R.events, device: S.settings.device || '', note: note || '', synced: false
+      startAt: R.startAt, endAt: R.stopAt, elapsedMs: tenthMs(R.stopElapsed), overMs: over,
+      pauses: R.pauses, pauseMs: tenthMs(pauseMs), events: R.events, device: S.settings.device || '', note: note || '', synced: false
     };
     S.results.push(res); saveResults();
     S.run = newRun(); saveRun(); releaseWake();
