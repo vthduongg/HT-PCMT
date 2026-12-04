@@ -12,8 +12,10 @@ var SH = { sum: 'Tổng hợp', det: 'Chi tiết', team: 'Danh sách trường',
 var TEAM_HEAD = ['STT', 'Tên trường dự thi (nhập vào cột này, mỗi dòng một trường)'];
 var DET_HEAD = ['Thời điểm ghi (máy chủ)', 'Ngày thi', 'Phần thi', 'STT', 'Trường dự thi', 'Đơn vị', 'Kiểu đếm', 'Thời gian quy định',
   'Bắt đầu', 'Kết thúc', 'Thời gian thực hiện', 'Vượt giờ', 'Kết luận', 'Số lần tạm dừng', 'Tổng tạm dừng', 'Ghi chú',
-  'Thiết bị', 'Trạng thái', 'Thực hiện (giây)', 'Vượt giờ (giây)', 'Mã bản ghi'];
-var COL_STATUS = 18, COL_ID = 21;
+  'Thiết bị', 'Trạng thái', 'Thực hiện (giây)', 'Vượt giờ (giây)', 'Mã bản ghi', 'Mã phần thi'];
+var COL_STATUS = 18, COL_ID = 21, COL_ROUND_ID = 22;
+var CFG_HEAD = ['Phần thi', 'Thời gian quy định', 'Kiểu đếm', 'Cảnh báo khi còn', 'Cách tính', 'Mã phần thi'];
+var MODE_WHOLE = 'Một mốc cho toàn bộ bài thi';
 var NAVY = '#003284', RED = '#CA0024';
 
 function ss_() {
@@ -41,7 +43,8 @@ function caiDat() {
   team.setColumnWidth(1, 60); team.setColumnWidth(2, 520);
   team.getRange(1, 2).setNote('Nhập tên các trường dự thi vào cột B (từ dòng 2). Web bấm giờ tự lấy danh sách này về; sửa trên web cũng được ghi ngược lại đây.');
   sheet_(SH.det).hideColumns(6); // cột Đơn vị không dùng (mỗi trường một đội)
-  header_(sheet_(SH.cfg), ['Phần thi', 'Thời gian quy định', 'Kiểu đếm', 'Cảnh báo khi còn', 'Cách tính']);
+  sheet_(SH.det).hideColumns(COL_ROUND_ID);
+  header_(sheet_(SH.cfg), CFG_HEAD);
   header_(sheet_(SH.log), ['Thời điểm ghi', 'Thiết bị', 'Mã bản ghi', 'Trường dự thi', 'Phần thi', 'Diễn biến']);
   ss.setActiveSheet(sheet_(SH.sum)); ss.moveActiveSheet(1);
   ss.setActiveSheet(sheet_(SH.team)); ss.moveActiveSheet(2);
@@ -116,7 +119,7 @@ function saveResults_(results, device) {
         r.type === 'up' ? 'Đếm xuôi' : 'Đếm ngược', r.limitMs ? fmt_(r.limitMs) : 'Không giới hạn',
         time_(r.startAt), time_(r.endAt), fmt_(r.elapsedMs, true), r.overMs ? '+' + fmt_(r.overMs, true) : '',
         r.overMs ? 'Vượt giờ' : 'Đúng giờ', r.pauses || 0, fmt_(r.pauseMs, true), r.note || '', r.device || device,
-        'Hợp lệ', Math.round((r.elapsedMs || 0) / 100) / 10, Math.round((r.overMs || 0) / 100) / 10, r.id]);
+        'Hợp lệ', Math.round((r.elapsedMs || 0) / 100) / 10, Math.round((r.overMs || 0) / 100) / 10, r.id, r.roundId || '']);
       logs.push([now, r.device || device, r.id, r.teamName || '', r.roundName || '',
         (r.events || []).map(function (ev) { return time_(ev.at) + ' ' + ev.ev + ' (' + fmt_(ev.el, true) + ')'; }).join(' → ')]);
       ids[r.id] = -1;
@@ -134,28 +137,46 @@ function saveResults_(results, device) {
 
 function saveConfig_(cfg) {
   var c = sheet_(SH.cfg);
-  c.clear(); header_(c, ['Phần thi', 'Thời gian quy định', 'Kiểu đếm', 'Cảnh báo khi còn', 'Cách tính']);
+  c.clear(); header_(c, CFG_HEAD);
   var r = (cfg.rounds || []).map(function (x) {
     return [x.name, x.limit ? fmt_(x.limit * 1000) : 'Không giới hạn', x.type === 'up' ? 'Đếm xuôi' : 'Đếm ngược',
-      x.warn ? fmt_(x.warn * 1000) : '', cfg.mode === 'whole' ? 'Một mốc cho toàn bộ bài thi' : 'Theo từng phần thi'];
+      x.warn ? fmt_(x.warn * 1000) : '', cfg.mode === 'whole' ? MODE_WHOLE : 'Theo từng phần thi', x.id || ''];
   });
-  if (r.length) c.getRange(2, 1, r.length, 5).setValues(r);
-  c.autoResizeColumns(1, 5);
+  if (r.length) c.getRange(2, 1, r.length, CFG_HEAD.length).setValues(r);
+  c.autoResizeColumns(1, CFG_HEAD.length);
 }
 
-/** Dựng lại tab Tổng hợp: mỗi đội 1 dòng, mỗi phần thi 1 cột (lấy lần bấm giờ gần nhất) */
+/** Dựng lại tab Tổng hợp: mỗi đội 1 dòng, mỗi phần thi 1 cột (lấy lần bấm giờ gần nhất).
+ *  Gom theo MÃ phần thi (cột ẩn "Mã phần thi"): đổi tên phần thi không bị tách cột, hai phần trùng tên không bị gộp.
+ *  Chỉ tính kết quả của cách tính đang dùng (không cộng lẫn "Toàn bộ bài thi" với các phần thi). */
 function rebuildSummary_(cfg) {
   var det = sheet_(SH.det), sum = sheet_(SH.sum);
-  var roundNames = [], teamKeys = [], teamInfo = {};
-  var cfgSheet = sheet_(SH.cfg), teamSheet = sheet_(SH.team);
-  if (cfgSheet.getLastRow() > 1) cfgSheet.getRange(2, 1, cfgSheet.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0] && roundNames.indexOf(r[0]) < 0) roundNames.push(String(r[0])); });
+  var roundNames = [], roundKeys = [], idToKey = {}, teamKeys = [], teamInfo = {}, modeWhole = false;
+  var cfgSheet = sheet_(SH.cfg);
+  var addRound = function (key, name) { if (roundKeys.indexOf(key) < 0) { roundKeys.push(key); roundNames.push(name); } };
+  if (cfgSheet.getLastRow() > 1) cfgSheet.getRange(2, 1, cfgSheet.getLastRow() - 1, CFG_HEAD.length).getValues().forEach(function (r) {
+    if (!r[0]) return;
+    if (String(r[4]) === MODE_WHOLE) modeWhole = true;
+    var id = String(r[5] || ''), key = id ? 'id:' + id : 'name:' + String(r[0]);
+    if (id) idToKey[id] = key;
+    addRound(key, String(r[0]));
+  });
+  var hasIds = Object.keys(idToKey).length > 0;
   readTeams_().forEach(function (name, i) { if (teamInfo[name]) return; teamKeys.push(name); teamInfo[name] = { stt: i + 1, name: name }; });
   var latest = {};
   if (det.getLastRow() > 1) {
     det.getRange(2, 1, det.getLastRow() - 1, DET_HEAD.length).getValues().forEach(function (r, i) {
       if (r[COL_STATUS - 1] === 'Đã hủy') return;
-      var round = String(r[2]), k = String(r[4]).trim();
-      if (roundNames.indexOf(round) < 0) roundNames.push(round);
+      var rid = String(r[COL_ROUND_ID - 1] || ''), k = String(r[4]).trim();
+      if (rid && hasIds && ((rid === 'whole') !== modeWhole)) return;   // kết quả của cách tính khác
+      var round;
+      if (rid && idToKey[rid]) round = idToKey[rid];
+      else {
+        var byName = 'name:' + String(r[2]);   // dòng cũ chưa có mã, hoặc phần thi đã xóa: gom theo tên
+        for (var q = 0; q < roundKeys.length; q++) if (roundNames[q] === String(r[2])) { byName = roundKeys[q]; break; }
+        round = rid && roundKeys.indexOf(byName) < 0 ? 'id:' + rid : byName;
+        addRound(round, String(r[2]));
+      }
       if (!teamInfo[k]) { teamKeys.push(k); teamInfo[k] = { stt: r[3], name: r[4] }; }
       latest[k + '||' + round] = { el: Number(r[18]) || 0, over: Number(r[19]) || 0, order: i };
     });
@@ -164,7 +185,7 @@ function rebuildSummary_(cfg) {
   var rows = [], overCells = [];
   teamKeys.forEach(function (k, ri) {
     var info = teamInfo[k], row = [info.stt, info.name], tot = 0, over = 0, nOver = 0;
-    roundNames.forEach(function (rn, ci) {
+    roundKeys.forEach(function (rn, ci) {
       var x = latest[k + '||' + rn];
       if (!x) { row.push(''); return; }
       tot += x.el; over += x.over;

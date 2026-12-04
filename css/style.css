@@ -72,6 +72,7 @@ input, select, textarea { font-family: inherit; font-size: 1.15rem; }
 .tb-spacer { flex: 1; }
 .info { margin-top: 2rem; text-align: center; width: 100%; }
 .round-chip { background: var(--red); color: #fff; font-weight: 700; font-size: 1.7rem; letter-spacing: .04em; padding: .55rem 2rem; border-radius: 3rem; text-transform: uppercase; }
+.round-chip .round-step { display: inline-block; margin-left: .8em; padding: .1em .6em; border-radius: 2rem; background: rgba(255,255,255,.22); font-size: .62em; font-weight: 700; letter-spacing: .02em; vertical-align: .18em; text-transform: none; }
 .team-name { display: block; margin: 1.2rem auto 0; background: transparent; color: var(--navy); font-family: 'Roboto Condensed', 'Roboto', sans-serif; font-weight: 700; font-size: 4rem; line-height: 1.1; max-width: 100%; }
 .team-unit { color: var(--muted); font-size: 2rem; margin-top: .4rem; min-height: 2.4rem; font-weight: 500; }
 .clock-wrap { margin-top: .6rem; text-align: center; width: 100%; }
@@ -324,3 +325,4 @@ body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #1c9ae6 22%, #5c
 /* v1.6.1: số đồng hồ sát tên trường hơn */
 .portrait .clock-wrap { margin-top: -1.5rem; }
 .portrait .team-name { position: relative; z-index: 1; }
+#btnNext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
