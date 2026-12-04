@@ -19,7 +19,7 @@ Web tự nhận màn hình dọc (1080×1920) hay ngang. Màn hình dọc dùng 
 
 | Việc | Cách làm |
 |---|---|
-| Nhập trường | ☰ **Trường dự thi** → ＋ Thêm trường / **Dán danh sách từ Excel** (mỗi dòng một trường; mỗi trường một đội). Sửa, xóa, đổi thứ tự ↑↓ ngay trong menu |
+| Nhập trường | **Cách nhanh:** mở file tổng hợp trên Google Sheet, tab **Danh sách trường**, gõ tên các trường vào cột B (mỗi dòng một trường) — web tự lấy về sau ~20 giây. Hoặc trên web: ☰ **Trường dự thi** → ＋ Thêm trường / **Dán danh sách từ Excel** (mỗi dòng một trường; mỗi trường một đội). Sửa, xóa, đổi thứ tự ↑↓ ngay trong menu |
 | Cài thời gian | ⚙ **Cài đặt thời gian** → chọn “Theo từng phần thi” hoặc “Một mốc cho toàn bộ bài thi”; thêm/sửa/xóa phần thi, kiểu đếm, mốc cảnh báo |
 | Chọn phần thi | Bấm nút đỏ tên phần thi phía trên tên đội |
 | Cộng/trừ giờ cho lượt này | Hàng “Thời gian lượt này”: ±10 giây, ±1 phút, Nhập số… |
@@ -32,7 +32,7 @@ Khi đồng hồ chạy, các nút tự ẩn; chạm hoặc di chuột là hiệ
 
 ## Dữ liệu trên Google Drive
 
-File **“Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026”** trong thư mục Drive của hội thi, gồm các tab: **Tổng hợp** (mỗi trường một dòng, mỗi phần thi một cột, tổng thời gian và tổng vượt giờ), **Chi tiết** (mỗi lượt một dòng), **Đội thi**, **Cấu hình thời gian**, **Nhật ký** (diễn biến bắt đầu/tạm dừng/kết thúc).
+File **“Tổng hợp kết quả bấm giờ - Hội thi PCMT 2026”** trong thư mục Drive của hội thi, gồm các tab: **Danh sách trường** (nhập tên trường dự thi), **Tổng hợp** (mỗi trường một dòng, mỗi phần thi một cột, tổng thời gian và tổng vượt giờ), **Chi tiết** (mỗi lượt một dòng), **Cấu hình thời gian**, **Nhật ký** (diễn biến bắt đầu/tạm dừng/kết thúc).
 
 Mất mạng: kết quả vẫn lưu trên máy, có mạng lại web tự gửi bù (không trùng). Cuối mỗi buổi nên xuất thêm file Excel dự phòng.
 

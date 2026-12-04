@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -43,6 +43,7 @@
     sel: load('sel', { roundId: 'r1', teamId: null }),
     conn: load('conn', null),
     configDirty: load('configDirty', true),
+    teamsDirty: load('teamsDirty', false),
     run: load('run', null)
   };
   S.configDirty = true; // mỗi lần mở web: gửi lại danh sách trường + cấu hình thời gian lên Drive
@@ -51,7 +52,7 @@
   if (!S.settings.whole) S.settings.whole = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.whole));
   if (!S.settings.rounds || !S.settings.rounds.length) S.settings.rounds = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.rounds));
 
-  function saveTeams() { save('teams', S.teams); markConfigDirty(); }
+  function saveTeams() { save('teams', S.teams); S.teamsDirty = true; save('teamsDirty', true); markConfigDirty(); setTimeout(function () { teamSync(); }, 800); }
   function saveSettings() { save('settings', S.settings); markConfigDirty(); }
   function saveResults() { save('results', S.results); }
   function saveSel() { save('sel', S.sel); }
@@ -459,13 +460,15 @@
   $('overlay').addEventListener('click', function (e) { if (e.target === $('overlay')) closePanel(); });
 
   // ----- Menu đội thi
-  function openTeams() { openPanel('teams', 'Trường dự thi'); }
+  function openTeams() { openPanel('teams', 'Trường dự thi'); teamSync(); }
   function renderTeamsPanel() {
     var round = currentRound();
     var h = '<div class="pb-row"><button class="pbtn" data-p="team-add">＋ Thêm trường</button>' +
       '<button class="pbtn light" data-p="team-paste">Dán danh sách từ Excel</button>' +
+      '<button class="pbtn light" data-p="team-pull">⟳ Lấy từ Google Sheet</button>' +
       '<span style="flex:1"></span>' +
       (S.teams.length ? '<button class="pbtn danger" data-p="team-clear">Xóa tất cả</button>' : '') + '</div>' +
+      '<div class="pb-note">Có thể nhập tên trường ngay trên Google Sheet (file tổng hợp, tab <b>Danh sách trường</b>, cột B) — web tự lấy về sau khoảng 20 giây; sửa ở đây cũng được ghi ngược lên Sheet.</div>' +
       '<div class="pb-note">Mỗi trường một đội. Chạm vào một dòng để chọn trường đang thi. Cột “Đã thi” tính theo phần thi đang chọn: <b>' + esc(round.name) + '</b>.</div>';
     if (!S.teams.length) {
       h += '<p style="font-size:1.3rem;color:var(--muted);margin-top:2rem">Chưa có trường nào. Bấm <b>＋ Thêm trường</b> hoặc <b>Dán danh sách từ Excel</b>.</p>';
@@ -642,6 +645,7 @@
     switch (p) {
       case 'team-add': teamForm(null); break;
       case 'team-paste': pasteTeams(); break;
+      case 'team-pull': S.teamsDirty = false; save('teamsDirty', false); teamSync(true); break;
       case 'team-edit': teamForm(S.teams[teamIndex(id)]); break;
       case 'team-del':
         tmp = S.teams[teamIndex(id)];
@@ -833,6 +837,47 @@
   window.addEventListener('online', function () { lastSyncError = ''; syncNow(); });
   setInterval(function () { syncNow(); }, 30000);
 
+  // ---------------------------------------------------------------- danh sách trường <-> Google Sheet
+  // Nhập tên trường ở tab "Danh sách trường" trên Google Sheet: web tự lấy về. Sửa trên web: web ghi ngược lên Sheet.
+  var teamSyncing = false, lastTeamSync = 0, teamSyncAgain = false;
+  function norm(n) { return String(n || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function teamSync(manual) {
+    if (!S.conn.url) { if (manual) toast('Chưa kết nối Google Drive'); return; }
+    if (teamSyncing) { teamSyncAgain = true; return; }   // đang bận: chạy lại ngay sau khi xong
+    teamSyncing = true;
+    var names = S.teams.map(function (t) { return t.name; });
+    var done = function () { teamSyncing = false; lastTeamSync = Date.now(); if (teamSyncAgain) { teamSyncAgain = false; setTimeout(function () { teamSync(); }, 50); } };
+    if (S.teamsDirty) {
+      post({ action: 'setTeams', key: S.conn.key, teams: names }).then(function (res) {
+        done();
+        var same = S.teams.map(function (t) { return t.name; }).join('|') === names.join('|');
+        if (res && res.ok && same) { S.teamsDirty = false; save('teamsDirty', false); if (manual) toast('✓ Đã ghi danh sách trường lên Google Sheet'); }
+      }).catch(function () { done(); if (manual) toast('Chưa ghi được lên Google Sheet (mất mạng?)'); });
+      return;
+    }
+    post({ action: 'getTeams', key: S.conn.key }).then(function (res) {
+      done();
+      if (!res || !res.ok || !res.teams) { if (manual) toast('Chưa lấy được danh sách (máy chủ cũ?)'); return; }
+      if (S.teamsDirty) { setTimeout(function () { teamSync(); }, 100); return; }  // trong lúc chờ, web vừa sửa danh sách: ghi lên Sheet trước
+      var sheet = res.teams;
+      if (!sheet.length) {
+        if (S.teams.length) { S.teamsDirty = true; save('teamsDirty', true); teamSync(manual); }   // Sheet trống: đẩy danh sách trên máy lên
+        else if (manual) toast('Tab “Danh sách trường” trên Google Sheet đang trống');
+        return;
+      }
+      if (sheet.map(norm).join('|') === S.teams.map(function (t) { return norm(t.name); }).join('|')) { if (manual) toast('Danh sách trường đã khớp với Google Sheet'); return; }
+      if (S.run.status !== 'ready') return;                 // đang tính giờ: để lượt sau
+      var byName = {}; S.teams.forEach(function (t) { byName[norm(t.name)] = t; });
+      S.teams = sheet.map(function (n) { var old = byName[norm(n)]; return { id: old ? old.id : uid(), name: n, unit: '' }; });
+      save('teams', S.teams); markConfigDirty();
+      if (S.sel.teamId && teamIndex(S.sel.teamId) < 0) { S.sel.teamId = null; saveSel(); }
+      if (!S.sel.teamId && S.teams.length) { S.sel.teamId = S.teams[0].id; saveSel(); }
+      renderAll(); if (panelKind === 'teams') renderPanel();
+      toast('✓ Đã cập nhật ' + S.teams.length + ' trường từ Google Sheet');
+    }).catch(function () { done(); if (manual) toast('Chưa lấy được danh sách (mất mạng?)'); });
+  }
+  setInterval(function () { teamSync(); }, 20000);
+
   // link kết nối: ...#ketnoi=<base64url {u,k}>
   function readSetupLink() {
     var m = /[#&]ketnoi=([A-Za-z0-9_\-]+)/.exec(location.hash || '');
@@ -917,6 +962,7 @@
   tick(); setInterval(tick, 100);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(centerDigits);
   setTimeout(function () { syncNow(); }, 2000);
+  setTimeout(function () { teamSync(); }, 1200);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', function () {
