@@ -321,3 +321,6 @@ body.portrait { background: linear-gradient(180deg, #0a76d1 0%, #1c9ae6 22%, #5c
 /* ===== v1.6: cụm đồng hồ đẩy lên ngay dưới đầu trang ===== */
 .portrait .clock-wrap { margin-top: 2.5rem; }
 .portrait .drum-timer { width: 62rem; height: 62rem; margin: -31rem 0 0 -31rem; opacity: .14; }
+/* v1.6.1: số đồng hồ sát tên trường hơn */
+.portrait .clock-wrap { margin-top: -1.5rem; }
+.portrait .team-name { position: relative; z-index: 1; }

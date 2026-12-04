@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.6.0';
+  var VERSION = '1.6.1';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
