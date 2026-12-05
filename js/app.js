@@ -4,7 +4,7 @@
   'use strict';
 
   var NS = 'htpcmt.';
-  var VERSION = '1.8.0';
+  var VERSION = '1.8.1';
 
   // ---------------------------------------------------------------- lưu trữ
   function load(key, def) {
@@ -47,6 +47,8 @@
     run: load('run', null),
     resetSeen: load('resetSeen', 0),
     renames: load('renames', []),
+    cfgSig: load('cfgSig', null),          // cấu hình thời gian lần cuối khớp với Google Sheet
+    roundsDirty: load('roundsDirty', false), // cấu hình vừa sửa trên web, chưa ghi lên Sheet
     removed: {}
   };
   S.configDirty = true; // mỗi lần mở web: gửi lại danh sách trường + cấu hình thời gian lên Drive
@@ -56,7 +58,14 @@
   if (!S.settings.rounds || !S.settings.rounds.length) S.settings.rounds = JSON.parse(JSON.stringify(DEFAULT_SETTINGS.rounds));
 
   function saveTeams() { save('teams', S.teams); S.teamsDirty = true; save('teamsDirty', true); markConfigDirty(); setTimeout(function () { teamSync(); }, 800); }
-  function saveSettings() { save('settings', S.settings); markConfigDirty(); }
+  function cfgSig(mode, list) { return JSON.stringify([mode === 'whole' ? 'whole' : 'rounds', (list || []).map(function (r) { return [r.id, r.name, +r.limit || 0, r.type, +r.warn || 0]; })]); }
+  function localCfgSig() { return cfgSig(S.settings.mode, S.settings.mode === 'whole' ? [S.settings.whole] : S.settings.rounds); }
+  if (S.cfgSig == null) { S.cfgSig = localCfgSig(); save('cfgSig', S.cfgSig); }   // máy mới / bản cũ: lấy cấu hình trên Sheet làm chuẩn
+  function saveSettings() {
+    save('settings', S.settings);
+    if (!S.roundsDirty && localCfgSig() !== S.cfgSig) { S.roundsDirty = true; save('roundsDirty', true); }
+    markConfigDirty();
+  }
   // Gộp với bản đang lưu (tab khác có thể vừa lưu thêm) thay vì ghi đè cả khối: không mất kết quả
   function saveResults() {
     var stored = load('results', []), mine = {};
@@ -890,10 +899,10 @@
     if (!S.conn.url) { renderSync(); if (manual) toast('Chưa kết nối Google Drive – mở link kết nối hoặc vào Cài đặt thời gian'); return; }
     if (syncing || tabBlocked) return;
     var pending = S.results.filter(function (r) { return !r.synced; }).slice(0, 40);
-    if (!pending.length && !S.configDirty) { renderSync(); if (manual) toast('Đã đồng bộ hết'); return; }
+    if (!pending.length && !S.configDirty && !S.roundsDirty) { renderSync(); if (manual) toast('Đã đồng bộ hết'); return; }
     syncing = true; renderSync();
-    var renames = S.renames.slice();
-    var payload = { action: 'sync', key: S.conn.key, device: S.settings.device, results: pending, config: configPayload(), renames: renames, resetSeen: S.resetSeen };
+    var renames = S.renames.slice(), pushCfg = S.roundsDirty, sentSig = localCfgSig();
+    var payload = { action: 'sync', key: S.conn.key, device: S.settings.device, results: pending, config: configPayload(), pushConfig: pushCfg, renames: renames, resetSeen: S.resetSeen };
     post(payload).then(function (res) {
       syncing = false;
       if (!res.ok) throw new Error(res.error || 'Lỗi máy chủ');
@@ -902,6 +911,7 @@
       S.results.forEach(function (r) { if (ok[r.id]) r.synced = true; });
       S.results = S.results.filter(function (r) { var gone = r.deleted && r.synced; if (gone) removeResult(r.id); return !gone; });
       if (renames.length) { S.renames = S.renames.slice(renames.length); save('renames', S.renames); }
+      if (pushCfg && localCfgSig() === sentSig) { S.roundsDirty = false; save('roundsDirty', false); S.cfgSig = sentSig; save('cfgSig', sentSig); }
       saveResults(); S.configDirty = false; save('configDirty', false); lastSyncError = '';
       var rs = $('resSync'); if (rs) rs.textContent = '✓ Đã lưu lên Google Drive';
       renderSync(); if (panelKind === 'history') renderPanel();
@@ -969,6 +979,7 @@
       done();
       if (res) applyReset(res.resetAt);
       if (!res || !res.ok || !res.teams) { if (manual) toast('Chưa lấy được danh sách (máy chủ cũ?)'); return; }
+      if ('config' in res) applySheetConfig(res.config);
       if (S.teamsDirty) { setTimeout(function () { teamSync(); }, 100); return; }  // trong lúc chờ, web vừa sửa danh sách: ghi lên Sheet trước
       var sheet = res.teams;
       if (!sheet.length) {
@@ -994,6 +1005,30 @@
     }).catch(function () { done(); if (manual) toast('Chưa lấy được danh sách (mất mạng?)'); });
   }
   setInterval(function () { teamSync(); }, 20000);
+
+  // ---------------------------------------------------------------- cấu hình thời gian <-> Google Sheet
+  // Sửa tab "Cấu hình thời gian" trên Sheet: các máy tự lấy về. Sửa trên web: web ghi ngược lên Sheet.
+  function applySheetConfig(cfg) {
+    if (cfg && cfg.invalid) return;                                   // Sheet đang sai định dạng: giữ cấu hình cũ
+    if (!cfg || !cfg.rounds || !cfg.rounds.length) {                  // tab trống: đẩy cấu hình trên máy lên
+      if (!S.roundsDirty) { S.roundsDirty = true; save('roundsDirty', true); markConfigDirty(); }
+      return;
+    }
+    if (S.roundsDirty) { scheduleSync(300); return; }                 // web vừa sửa: ghi lên Sheet trước
+    var sig = cfgSig(cfg.mode, cfg.rounds);
+    if (sig === localCfgSig()) { if (S.cfgSig !== sig) { S.cfgSig = sig; save('cfgSig', sig); } return; }
+    if (S.run.status !== 'ready') return;                             // đang tính giờ: để lượt sau
+    var before = JSON.stringify(currentRound());
+    var list = cfg.rounds.map(function (r) { return { id: String(r.id), name: String(r.name), limit: +r.limit || 0, type: r.type === 'up' ? 'up' : 'down', warn: +r.warn || 0 }; });
+    if (cfg.mode === 'whole') { S.settings.mode = 'whole'; list[0].id = 'whole'; S.settings.whole = list[0]; }
+    else { S.settings.mode = 'rounds'; S.settings.rounds = list; }
+    save('settings', S.settings);
+    S.cfgSig = localCfgSig(); save('cfgSig', S.cfgSig);
+    if (!rounds().some(function (r) { return r.id === S.sel.roundId; })) { S.sel.roundId = rounds()[0].id; saveSel(); }
+    if (JSON.stringify(currentRound()) !== before || S.run.roundId !== S.sel.roundId) { S.run = newRun(); saveRun(); }
+    renderAll(); if (panelKind) renderPanel();
+    toast('✓ Đã cập nhật cấu hình thời gian từ Google Sheet');
+  }
 
   // link kết nối: ...#ketnoi=<base64url {u,k}>
   function readSetupLink() {

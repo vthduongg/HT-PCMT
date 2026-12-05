@@ -84,7 +84,7 @@ function doPost(e) {
   try { data = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Dữ liệu không hợp lệ' }); }
   if (!data || data.key !== MA_BAO_MAT) return out_({ ok: false, error: 'Sai mã bảo mật' });
   if (data.action === 'ping') return out_({ ok: true, sheet: ss_().getName() });
-  if (data.action === 'getTeams') return out_({ ok: true, teams: readTeams_(), resetAt: resetAt_() });
+  if (data.action === 'getTeams') return out_({ ok: true, teams: readTeams_(), config: readConfig_(), resetAt: resetAt_() });
   if (data.action === 'setTeams') {
     var lk = LockService.getScriptLock(); lk.tryLock(20000);
     try { writeTeams_(data.teams || []); rebuildSummary_({}); return out_({ ok: true, teams: readTeams_(), resetAt: resetAt_() }); }
@@ -103,7 +103,7 @@ function doPost(e) {
       return true;
     });
     var saved = saveResults_(incoming, data.device || '').concat(skipped);
-    if (data.config) saveConfig_(data.config);
+    if (data.config && data.pushConfig) saveConfig_(data.config);   // chỉ ghi khi cấu hình vừa được sửa trên web
     rebuildSummary_(data.config || {});
     return out_({ ok: true, saved: saved, resetAt: resetAt_(), renamed: (data.renames || []).length });
   } catch (err) {
@@ -169,8 +169,46 @@ function saveConfig_(cfg) {
     return [x.name, x.limit ? fmt_(x.limit * 1000) : 'Không giới hạn', x.type === 'up' ? 'Đếm xuôi' : 'Đếm ngược',
       x.warn ? fmt_(x.warn * 1000) : '', cfg.mode === 'whole' ? MODE_WHOLE : 'Theo từng phần thi', x.id || ''];
   });
-  if (r.length) c.getRange(2, 1, r.length, CFG_HEAD.length).setValues(r);
+  if (r.length) c.getRange(2, 1, r.length, CFG_HEAD.length).setNumberFormat('@').setValues(r);   // giữ "15:00" là chữ (phút:giây), không để Sheet đổi thành giờ
   c.autoResizeColumns(1, CFG_HEAD.length);
+}
+
+/** "15:00" → 900 giây (phút:giây); "1:00:00" → giờ:phút:giây; "15" → 15 phút; trống / "Không giới hạn" → 0. Sai định dạng → -1. */
+function parseDur_(s) {
+  s = String(s == null ? '' : s).trim();
+  if (!s || /không/i.test(s)) return 0;
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(s)) return -1;
+  var p = s.split(':').map(Number);
+  if (p.length === 1) return p[0] * 60;
+  if (p.length === 2) return p[0] * 60 + p[1];
+  return p[0] * 3600 + p[1] * 60 + p[2];
+}
+
+/** Đọc tab "Cấu hình thời gian" (BTC có thể sửa trực tiếp trên Sheet): web bấm giờ lấy về.
+ *  Dòng thiếu "Mã phần thi" được cấp mã mới và ghi lại vào Sheet để các máy dùng chung một mã. */
+function readConfig_() {
+  var c = sheet_(SH.cfg), n = c.getLastRow() - 1;
+  if (n < 1) return null;
+  var rg = c.getRange(2, 1, n, CFG_HEAD.length), v = rg.getDisplayValues(), raw = rg.getValues(), whole = false, out = [], seen = {}, fix = [];
+  // Gõ "15:00" vào ô định dạng tự động, Sheet hiểu là 15 giờ và có thể hiện "15:00:00": vẫn hiểu là 15 phút
+  v.forEach(function (r, i) { [1, 3].forEach(function (k) { if (raw[i][k] instanceof Date && /^\d+:\d{2}:00$/.test(r[k])) r[k] = r[k].slice(0, -3); }); });
+  v.forEach(function (r, i) { if (String(r[0]).trim() && String(r[4]) === MODE_WHOLE) whole = true; });
+  v.forEach(function (r, i) {
+    var name = String(r[0]).replace(/\s+/g, ' ').trim();
+    if (!name) return;
+    var limit = parseDur_(r[1]), warn = parseDur_(r[3]);
+    if (limit < 0 || limit > 86400) return;            // thời gian không đọc được: bỏ dòng này
+    if (warn < 0) warn = 0;
+    var id = String(r[5] || '').trim();
+    if (whole) id = 'whole';
+    if (!id || seen[id]) { id = 'r' + (Date.now() + i).toString(36); fix.push([i, id]); }
+    seen[id] = 1;
+    out.push({ id: id, name: name, limit: limit, type: (limit && !/xuôi/i.test(r[2])) ? 'down' : 'up', warn: limit ? Math.min(warn, limit) : 0 });
+  });
+  fix.forEach(function (f) { c.getRange(2 + f[0], 6).setValue(f[1]); });
+  if (!out.length) return v.some(function (r) { return String(r[0]).trim(); }) ? { invalid: true } : null;   // có dòng nhưng sai định dạng: máy giữ cấu hình cũ
+  if (whole) out = out.slice(0, 1);
+  return { mode: whole ? 'whole' : 'rounds', rounds: out };
 }
 
 /** Dựng lại tab Tổng hợp: mỗi đội 1 dòng, mỗi phần thi 1 cột (lấy lần bấm giờ gần nhất).
